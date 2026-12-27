@@ -1,0 +1,6 @@
+[
+  {"id":"cohort","name":"安禾","email":"an@example.com","lines":["槐林学院 环境科学（本科）","2022.09 – 2026.06 已毕业"],"records":[{"school":"槐林学院","major":"环境科学","level":"本科","status":"已毕业","start":"2022.09","end":"2026.06"}]},
+  {"id":"advisor","name":"余原","email":"yu@example.com","lines":["合作单位","协助临江大学开展材料测试。","负责联络槐林学院。"],"records":[]},
+  {"id":"alumni","name":"陈树","email":"chen@example.com","lines":["东泉学院 工业设计（硕士）","2021.09 – 2024.06 已毕业","青松学院 美术学（本科）","2017.09 – 2021.06 已毕业"],"records":[{"school":"东泉学院","major":"工业设计","level":"硕士","status":"已毕业","start":"2021.09","end":"2024.06"},{"school":"青松学院","major":"美术学","level":"本科","status":"已毕业","start":"2017.09","end":"2021.06"}]},
+  {"id":"placement","name":"肖山","email":"xiao@example.com","lines":["北川学院 物流管理（本科）","2024.09 – 2028.06 在读，预计毕业","为青松学院提供咨询。"],"records":[{"school":"北川学院","major":"物流管理","level":"本科","status":"在读","start":"2024.09","end":"2028.06"}]}
+]

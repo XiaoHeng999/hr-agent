@@ -41,7 +41,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Send synthetic text to DeepSeek (billable)")
     parser.add_argument("--layout", action="store_true")
-    parser.add_argument("--holdout", action="store_true", help="Use independent synthetic candidates")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--unseen", action="store_true", help="Different candidates and layouts")
+    group.add_argument("--holdout", action="store_true", help="Use independent synthetic candidates")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     folder = Path("var/evals") / now.strftime("%Y%m%dT%H%M%S%fZ")
@@ -54,10 +56,10 @@ def main():
         initialize_database(engine)
         model = OpenAIModel(config, engine)
         last = 0
-    report = dict(education_v2=True, holdout=args.holdout, layout_enabled=args.layout, created=now.isoformat(), model=model.version if model else None,
+    report = dict(education_v2=True, unseen=args.unseen, holdout=args.holdout, layout_enabled=args.layout, created=now.isoformat(), model=model.version if model else None,
                   prompt_sha256=sha256((PROMPTS / "parse.md").read_bytes()).hexdigest(), rows=[])
     try:
-        for key, person, layout in cases(args.holdout):
+        for key, person, layout in cases(args.holdout, args.unseen):
             data = render(person, layout)
             (folder / (key + ".pdf")).write_bytes(data)
             row = dict(case=key, education_v2=True, expected=person["records"], layout=layout,

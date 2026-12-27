@@ -131,3 +131,14 @@ def test_layout_hints_follow_display_order():
     assert rows[-1]["id"] == f"p1_l{len(rows)}"
     assert rows[-1]["x"] > 0.5 and rows[0]["x"] < 0.5
     assert all(row["size"] and row["block"] for row in rows)
+
+
+def test_unseen_has_separate_identities_and_layouts():
+    earlier = {p["email"] for group in (cases(), cases(True)) for _, p, _ in group}
+    new = list(cases(unseen=True))
+    assert len(new) == 8
+    for _, p, layout in new:
+        assert p["email"] not in earlier
+        pages = extract_layout(render(p, layout))
+        assert len(pages) == (2 if layout == "nextpage" else 1)
+        assert all(line in pages[-1].text() for line in p["lines"])

@@ -8,7 +8,12 @@ FIXTURE = Path(__file__).parent / "fixtures" / "education.json"
 LAYOUTS = ("large", "small", "header", "left", "right", "prose")
 
 
-def cases(holdout=False):
+def cases(holdout=False, unseen=False):
+    if unseen:
+        for person in json.loads(FIXTURE.with_name("unseen.json").read_text()):
+            for layout in ("footer", "nextpage"):
+                yield f"{person['id']}-{layout}", person, layout
+        return
     fixture = FIXTURE.with_name("holdout.json") if holdout else FIXTURE
     for person in json.loads(fixture.read_text()):
         for layout in LAYOUTS if "prose" in person else ("pair",):
@@ -26,6 +31,14 @@ def render(person, layout):
         line(36, 48, person["name"], 22)
         page.insert_text((36, 72), person["email"], fontsize=11)
         page.draw_line((36, 88), (558, 88), color=(0.1, 0.5, 0.45))
+        if layout in ("footer", "nextpage"):
+            line(36, 140, "实践记录", 16)
+            line(36, 170, "参与工具使用培训与需求整理。")
+            if layout == "nextpage":
+                page = doc.new_page(width=595, height=842)
+            for idx, text in enumerate(person["lines"]):
+                line(96, (650 if layout == "footer" else 60) + 26*idx, text, 10)
+            return doc.tobytes(no_new_id=True)
         side = layout in ("left", "right")
         x = 310 if layout == "right" else 36
         other = 310 if layout == "left" else 36

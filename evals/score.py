@@ -68,6 +68,11 @@ def summarize(report):
         diff = "；".join(compare(r)) or "一致"
         lines.append(f"| [{r['case']}]({r['case']}.pdf) | {r['status']} | "
                      f"{r['calls']} | {r['elapsed_ms']} | {diff} |")
+    errors = [issue for row in rows if row["status"] == "accepted" for issue in compare(row)]
+    missed = sum(e.startswith("漏提 ") for e in errors)
+    spurious = sum(e.startswith("误报 ") for e in errors)
+    lines.extend(["", f"已通过校验的记录中，漏提学校 {missed} 条，误报学校 {spurious} 条，"
+                  f"其他字段差异 {len(errors)-missed-spurious} 处。"])
     usage = [u for row in rows for u in row.get("usage", [])]
     if usage:
         cost = sum(u["cost_nano_usd"] or 0 for u in usage)
