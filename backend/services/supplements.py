@@ -84,3 +84,16 @@ def retry_facts(model, profile, pages, original):
                     if len(item.attributes) < len(previous[key(item)].attributes):
                         item.attributes.append(fact)
     validate_sections(profile, pages, {}, normalize=True)
+
+
+def uncovered_lines(pages, refs, profile):
+    """Index text without a direct citation, not a claim of missing semantics."""
+    cited = {(refs[k[:-5]], n) for k, n in refs.items()
+             if k.endswith(".line") and k[:-5] in refs}
+    for e in profile.evidence:
+        for line, text in enumerate(pages[e.page-1].splitlines(), 1):
+            if e.quote in text:
+                cited.add((e.page, line))
+    return [[p, n] for p, page in enumerate(pages, 1)
+            for n, line in enumerate(page.splitlines(), 1)
+            if line.strip() and (p, n) not in cited]

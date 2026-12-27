@@ -3,6 +3,7 @@ from sqlalchemy import select, update
 from backend.models import Application, Candidate, EmailDraft, InboundEmail, Job, Resume
 from backend.schemas import Review
 from backend.services.grounding import phone_digits, sources
+from backend.services.supplements import uncovered_lines
 
 
 def cached(session, sender, digest, version):
@@ -47,6 +48,7 @@ def archive(session, mail, resume, profile, digest, key, version, pages):
         person.name = profile.name
         person.phone = profile.phone or person.phone
         session.flush()
+        refs = sources(profile, pages, mail.sender)
         resume = Resume(
             candidate_id=person.id,
             file_hash=digest,
@@ -55,7 +57,8 @@ def archive(session, mail, resume, profile, digest, key, version, pages):
             parsed_json={
                 **profile.model_dump(mode="json"),
                 "pages": pages,
-                "sources": sources(profile, pages, mail.sender),
+                "sources": refs,
+                "uncited": uncovered_lines(pages, refs, profile),
             },
         )
         session.add(resume)

@@ -61,7 +61,16 @@
 <div class="line"><b>{{item.text}}</b><span class="tag {{item.status}}">{{evidence[item.status]}}</span></div>
 {% if item.quote %}<blockquote>{{item.quote}}　<a href="#page-{{item.page}}">第 {{item.page}} 页 ↘</a></blockquote>{% endif %}
 <p>追问　{{item.question}}</p></article>{% endfor %}{% else %}<p>分析尚未完成，请查看收件状态。</p>{% endif %}</section>
-<section id="original"><h2>简历原文</h2>{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small>{% set p=loop.index %}<pre>{% for text in page.splitlines() %}<span id="edu-{{p}}-{{loop.index}}">{{text}}</span>{% if not loop.last %}{{'\n'}}{% endif %}{% endfor %}</pre></article>{% endfor %}</section>
+<section id="original"><h2>简历原文</h2>
+{% if profile.uncited %}
+<details><summary>检查未被逐行引用的原文（{{profile.uncited|length}} 行）</summary>
+<small>包含标题、已按页核对的信息和可能漏提的内容。</small>
+{% for page,number in profile.uncited %}
+<p><a href="#edu-{{page}}-{{number}}">第 {{page}} 页 · 第 {{number}} 行</a>
+{{profile.pages[page-1].splitlines()[number-1]}}</p>
+{% endfor %}
+</details>
+{% endif %}{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small>{% set p=loop.index %}<pre>{% for text in page.splitlines() %}<span id="edu-{{p}}-{{loop.index}}">{{text}}</span>{% if not loop.last %}{{'\n'}}{% endif %}{% endfor %}</pre></article>{% endfor %}</section>
 {% include 'timeline.html' %}
 </div><div><section id="reply" class="editor">
 {% if draft %}

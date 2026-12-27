@@ -59,3 +59,13 @@ def test_scoped_repair(fix):
     assert model.calls == 1
     assert bool(output.sections[0].attributes) == fix
     assert bool(output.review_fields) != fix
+
+
+def test_unknown_material_stays_available():
+    from backend.services.supplements import uncovered_lines
+
+    profile, pages = sample()
+    pages[0] += "\n未分类内容 Q42"
+    refs = sources(profile, pages, profile.email)
+    indexes = uncovered_lines(pages, refs, profile)
+    assert [1, 7] in indexes and [1, 4] not in indexes
