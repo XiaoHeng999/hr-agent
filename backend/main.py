@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             if scheduler and scheduler.running:
                 scheduler.shutdown(wait=True)
-                if config.ai_provider == "openai":
+                if config.ai_provider in {"openai", "deepseek"}:
                     app.state.intake.model.client.close()
             engine.dispose()
 

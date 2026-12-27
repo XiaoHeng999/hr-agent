@@ -2,7 +2,7 @@
 {% block content %}
 <a href="/intake/{{mail.id}}/events">← 投递 #{{mail.id}}</a>
 <h1>对照简历建档</h1>
-<small>请逐项抄录原文，缺失项留空。保存后进入岗位分析与草稿流程，仍需人工审批。{% if cfg.ai_provider=='openai' %}继续操作会将分析材料提交至 OpenAI。{% endif %}</small>
+<small>请逐项抄录原文，缺失项留空。保存后进入岗位分析与草稿流程，仍需人工审批。{% if cfg.ai_provider!='fixture' %}继续操作会将分析材料提交至 {{cfg.ai_provider}}。{% endif %}</small>
 <div class="columns review">
 <section><h2>材料原文</h2>{% for page in pages %}<article><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
 <section><form id="review" data-digest="{{digest}}" autocomplete="off">
@@ -10,9 +10,9 @@
 <label>姓名<input name="name" required maxlength="100"></label>
 <label>投递邮箱<input name="email" value="{{mail.sender}}" readonly></label>
 <label>联系电话<input name="phone" maxlength="30"></label>
-{% for key,title,fields in [('education','教育经历',[('school','院校'),('degree','专业或学位'),('year','毕业年')]),('experience','工作经历',[('company','单位'),('role','职位'),('start','开始日期'),('end','结束日期')])] %}
+{% for key,title,fields in [('education','教育经历',[('school','院校'),('degree','专业或学位'),('year','毕业年'),('major','专业'),('level','学历层次'),('status','就读状态（原文）'),('start','入学日期'),('end','毕业或预计毕业日期')]),('experience','工作与实习',[('company','单位'),('role','职位'),('start','开始日期'),('end','结束日期'),('technologies','技术（逗号分隔）'),('contributions','贡献（每行一条原文）')]),('projects','项目经历',[('name','项目名称'),('role','角色'),('start','开始日期'),('end','结束日期'),('technologies','技术（逗号分隔）'),('contributions','贡献（每行一条原文）')])] %}
 <article><div class="line"><b>{{title}}</b><button class="light add" type="button" data-key="{{key}}">+ 添加</button></div>
-<div id="{{key}}"><div class="entry">{% for name,label in fields %}<label>{{label}}<input name="{{name}}" {% if name=='year' %}type="number" min="1900" max="2200"{% endif %}></label>{% endfor %}</div></div></article>
+<div id="{{key}}"><div class="entry">{% for name,label in fields %}<label>{{label}}{% if name=="contributions" %}<textarea name="{{name}}" rows="3"></textarea>{% else %}<input name="{{name}}" {% if name=='year' %}type="number" min="1900" max="2200"{% endif %}>{% endif %}</label>{% endfor %}</div></div></article>
 {% endfor %}
 <label>技能（用逗号分隔）<input name="skills"></label>
 <label>作品链接（每行一条）<textarea rows="3" name="links"></textarea></label>

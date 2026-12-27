@@ -28,6 +28,10 @@ def record(engine, service, model, elapsed_ms, success, usage):
     cached = getattr(
         getattr(usage, "input_tokens_details", None), "cached_tokens", None
     )
+    if hasattr(usage, "prompt_tokens"):
+        inputs = usage.prompt_tokens
+        outputs = usage.completion_tokens
+        cached = getattr(usage, "prompt_cache_hit_tokens", None)
     try:
         with engine.begin() as conn:
             conn.execute(

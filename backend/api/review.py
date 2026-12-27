@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from backend.api.applications import can_review, views
 from backend.models import InboundEmail, WorkflowEvent
 from backend.schemas import Contract, Profile, Review
-from backend.services import deduplication, documents
+from backend.services import deduplication
 from backend.services.grounding import sources
 
 router = APIRouter()
@@ -28,7 +28,7 @@ def read_source(intake, mail):
         raise HTTPException(409, "材料不可用，请重新同步")
     data = path.read_bytes()
     try:
-        pages = documents.extract(data)
+        pages = intake.read_pages(data)
     except Review as exc:
         raise HTTPException(409, "无法提取完整原文，请提供可复制文本的 PDF") from exc
     return pages, sha256(data).hexdigest()
@@ -55,14 +55,15 @@ def submit(request: Request, mid: int, data: Submission):
             if digest != data.digest:
                 raise HTTPException(409, "原件已变更，请刷新后重新核对")
             sources(data.profile, pages, mail.sender)
-            resume = deduplication.cached(db, mail.sender, digest, VERSION)
+            version = VERSION + (":layout-v1" if intake.layout_enabled else "")
+            resume = deduplication.cached(db, mail.sender, digest, version)
             if resume and any(
                 resume.parsed_json.get(k) != v
                 for k, v in data.profile.model_dump(mode="json").items()
             ):
                 raise HTTPException(409, "同一份原件已有不同的人工记录，请核实")
             deduplication.archive(
-                db, mail, resume, data.profile, digest, f"{mid}.pdf", VERSION, pages
+                db, mail, resume, data.profile, digest, f"{mid}.pdf", version, pages
             )
             aid = mail.application_id
             db.add(

@@ -19,13 +19,19 @@ def now():
 
 
 class Intake:
-    def __init__(self, engine, source, model, limit):
+    def __init__(self, engine, source, model, limit, *, layout_enabled=False):
+        self.layout_enabled = layout_enabled
         self.engine = engine
         self.source = source
         self.model = model
         self.limit = limit
         self.folder = Path(engine.url.database).parent / "attachments"
         self.lock = Lock()
+
+    def read_pages(self, data):
+        if self.layout_enabled:
+            return [page.text() for page in documents.extract_layout(data)]
+        return documents.extract(data)
 
     def sync(self, discover=True):
         if not self.lock.acquire(blocking=False):
@@ -122,13 +128,13 @@ class Intake:
                 mail.stage = "parsing"
                 db.commit()
             digest = sha256(data).hexdigest()
-            version = self.model.version
+            version = self.model.version + (":layout-v1" if self.layout_enabled else "")
             resume = deduplication.cached(db, mail.sender, digest, version)
             db.commit()
             profile = None
             pages = []
             if resume is None:
-                pages = documents.extract(data)
+                pages = self.read_pages(data)
 
                 def start_attempt(attempt):
                     db.add(

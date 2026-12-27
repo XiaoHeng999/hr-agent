@@ -117,3 +117,26 @@ def test_model_reference_diff_is_redacted(monkeypatch):
         "error": "reference_mismatch",
         "fields": ["skills"],
     }
+
+
+def test_self_test_search_requires_exact_attachment(monkeypatch):
+    config = Settings(allowed_recipients="tester@example.com")
+    verify.sample(config)
+    gmail = Mock(mailbox=config.allowed_recipients)
+    monkeypatch.setattr(verify, "Gmail", lambda _: gmail)
+    gmail.list_messages.side_effect = RuntimeError("label_missing")
+    with pytest.raises(Review, match="label_missing"):
+        verify.check_gmail(config)
+    api = gmail.users.messages()
+    api.list.return_value.execute.return_value = {"messages": [{"id": "mock"}]}
+    msg = EmailMessage()
+    msg["From"] = config.allowed_recipients
+    msg["Subject"] = verify.SUBJECT
+    msg.add_attachment(verify.SAMPLE.read_bytes(), maintype="application",
+                       subtype="pdf", filename="application.pdf")
+    gmail.get_message.return_value = msg.as_bytes()
+    assert verify.check_gmail(config, self_test=True)["message_verified"]
+    assert "from:me to:me" in api.list.call_args.kwargs["q"]
+    verify.SAMPLE.write_bytes(b"different")
+    with pytest.raises(Review, match="sample_not_found"):
+        verify.check_gmail(config, self_test=True)

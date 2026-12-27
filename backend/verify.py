@@ -32,7 +32,7 @@ def status(config):
     return {
         "oauth_client_present": config.gmail_client_file.is_file(),
         "oauth_token_present": config.gmail_token_file.is_file(),
-        "model_key_present": bool(config.openai_api_key.get_secret_value().strip()),
+        "model_key_present": bool((config.deepseek_api_key if config.ai_provider == "deepseek" else config.openai_api_key).get_secret_value().strip()),
         "recipient_configured": bool(config.allowed_recipients),
     }
 
@@ -96,14 +96,29 @@ def sample(config):
     return {"sample": str(SAMPLE), "subject": SUBJECT}
 
 
-def check_gmail(config):
+def check_gmail(config, *, self_test=False):
     if not SAMPLE.is_file():
         raise Review("generate_sample_first")
     gmail = Gmail(config)
     if gmail.mailbox != config.allowed_recipients.casefold():
         raise Review("account_mismatch")
     expected = SAMPLE.read_bytes()
-    for key in reversed(list(gmail.list_messages())):
+    if self_test:
+        # Only the explicit verification command can bypass the intake label.
+        page = gmail.users.messages().list(
+            userId="me",
+            q=f'from:me to:me subject:"{SUBJECT}" has:attachment filename:pdf',
+            maxResults=10,
+        ).execute()
+        keys = [item["id"] for item in page.get("messages", [])]
+    else:
+        try:
+            keys = list(reversed(list(gmail.list_messages())))
+        except RuntimeError as exc:
+            if str(exc) == "label_missing":
+                raise Review("label_missing") from None
+            raise
+    for key in keys:
         msg, sender, subject = documents.envelope(gmail.get_message(key))
         if sender != gmail.mailbox or subject != SUBJECT:
             continue
@@ -128,6 +143,15 @@ def check_model(config):
         )
         expected = json.loads((ROOT / "model_responses/A1.json").read_text())
         output = actual.model_dump(mode="json")
+        # The legacy reference predates the optional education fields.
+        output["education"] = [
+            {k: record[k] for k in ("school", "degree", "year")}
+            for record in output["education"]
+        ]
+        output["experience"] = [
+            {k: record[k] for k in ("company", "role", "start", "end")}
+            for record in output["experience"]
+        ]
         # Check a fixed reference without printing candidate data. Evidence wording may vary.
         mismatches = [
             k
@@ -191,11 +215,12 @@ def main():
     actions = {
         "status": status,
         "sample": sample,
-        "gmail": check_gmail,
+
         "model": check_model,
     }
     for name in actions:
         commands.add_parser(name)
+    commands.add_parser("gmail").add_argument("--self-test", action="store_true")
     commands.add_parser("authorize").add_argument("--with-send", action="store_true")
     commands.add_parser("receipt").add_argument("draft_id", type=int)
     args = parser.parse_args()
@@ -204,8 +229,12 @@ def main():
         config = Settings(
             mail_source="fixture", ai_provider="fixture", email_send_mode="dry_run"
         )
+        if args.command in {"model", "status"}:
+            config = Settings(mail_source="fixture", email_send_mode="dry_run")
         if args.command == "authorize":
             result = authorize(config, args.with_send)
+        elif args.command == "gmail":
+            result = check_gmail(config, self_test=args.self_test)
         elif args.command == "receipt":
             result = receipt(config, args.draft_id)
         else:

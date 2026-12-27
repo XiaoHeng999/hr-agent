@@ -85,7 +85,7 @@ if (review) {
     button.onclick = () => {
       const list = byId(button.dataset.key);
       const entry = list.firstElementChild.cloneNode(true);
-      entry.querySelectorAll("input").forEach(input => { input.value = ""; });
+      entry.querySelectorAll("input,textarea").forEach(input => { input.value = ""; });
       list.append(entry);
       entry.querySelector("input").focus();
     };
@@ -94,18 +94,22 @@ if (review) {
     event.preventDefault();
     const save = review.querySelector('button:not([type])');
     save.disabled = true;
-    const value = key => review.elements.namedItem(key).value.trim();
+    const value = key => review.querySelector(`[name="${key}"]`).value.trim();
     const rows = id => [...byId(id).children].map(entry => {
       const fields = {};
-      entry.querySelectorAll("input").forEach(input => {
+      entry.querySelectorAll("input,textarea").forEach(input => {
         const raw = input.value.trim();
+        if (["contributions", "technologies"].includes(input.name)) {
+          if (raw) fields[input.name] = raw.split(input.name === "contributions" ? /\n/ : /[,，、]/).map(s=>s.trim()).filter(Boolean);
+          return;
+        }
         fields[input.name] = raw ? (input.type === "number" ? Number(raw) : raw) : null;
       });
       return fields;
     }).filter(row => Object.values(row).some(Boolean));
     const profile = {
       name:value("name"),email:value("email"),phone:value("phone") || null,
-      education:rows("education"),experience:rows("experience"),
+      education:rows("education"),experience:rows("experience"),projects:rows("projects"),
       skills:value("skills").split(/[,，、]/).map(s=>s.trim()).filter(Boolean),
       links:value("links").split("\n").map(s=>s.trim()).filter(Boolean),evidence:[]
     };

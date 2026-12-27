@@ -14,15 +14,18 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", hide_input_in_errors=True
     )
 
+    layout_enabled: bool = False
     fixture_dir: Path | None = None
     mail_source: Literal["fixture", "gmail"] = "fixture"
-    ai_provider: Literal["fixture", "openai"] = "fixture"
+    ai_provider: Literal["fixture", "openai", "deepseek"] = "fixture"
     email_send_mode: Literal["dry_run", "gmail"] = "dry_run"
     allowed_recipients: str = Field(default="", repr=False)
     database_url: str = Field(default="sqlite:///./var/talent.db", repr=False)
 
     openai_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
     openai_model: str = "gpt-5.4-mini"
+    deepseek_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    deepseek_model: str = "deepseek-flash"
     gmail_client_file: Path = Path("var/secrets/client.json")
     gmail_token_file: Path = Path("var/secrets/token.json")
     gmail_label: str = "VAUX-Applications"
@@ -82,6 +85,8 @@ class Settings(BaseSettings):
             and not self.openai_api_key.get_secret_value().strip()
         ):
             raise ValueError("OpenAI requires OPENAI_API_KEY")
+        if self.ai_provider == "deepseek" and not self.deepseek_api_key.get_secret_value().strip():
+            raise ValueError("DeepSeek requires DEEPSEEK_API_KEY")
         uses_gmail = self.mail_source == "gmail" or self.email_send_mode == "gmail"
         if uses_gmail and (
             not self.gmail_client_file.is_file() or not self.gmail_token_file.is_file()
