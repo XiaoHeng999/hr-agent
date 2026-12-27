@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="/intake/{{mail.id}}/events">← 投递 #{{mail.id}}</a>
+<h1>对照简历建档</h1>
+<small>请逐项抄录原文，缺失项留空。保存后进入岗位分析与草稿流程，仍需人工审批。{% if cfg.ai_provider=='openai' %}继续操作会将分析材料提交至 OpenAI。{% endif %}</small>
+<div class="columns review">
+<section><h2>材料原文</h2>{% for page in pages %}<article><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
+<section><form id="review" data-digest="{{digest}}" autocomplete="off">
+<h2>个人资料</h2>
+<label>姓名<input name="name" required maxlength="100"></label>
+<label>投递邮箱<input name="email" value="{{mail.sender}}" readonly></label>
+<label>联系电话<input name="phone" maxlength="30"></label>
+{% for key,title,fields in [('education','教育经历',[('school','院校'),('degree','专业或学位'),('year','毕业年')]),('experience','工作经历',[('company','单位'),('role','职位'),('start','开始日期'),('end','结束日期')])] %}
+<article><div class="line"><b>{{title}}</b><button class="light add" type="button" data-key="{{key}}">+ 添加</button></div>
+<div id="{{key}}"><div class="entry">{% for name,label in fields %}<label>{{label}}<input name="{{name}}" {% if name=='year' %}type="number" min="1900" max="2200"{% endif %}></label>{% endfor %}</div></div></article>
+{% endfor %}
+<label>技能（用逗号分隔）<input name="skills"></label>
+<label>作品链接（每行一条）<textarea rows="3" name="links"></textarea></label>
+<button>核对并建立申请</button>
+</form></section></div>
+{% endblock %}

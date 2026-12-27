@@ -31,7 +31,7 @@ class LocalMail:
 
 
 class LocalModel:
-    version = "fixture-v1"
+    version = "fixture-v2"
 
     def __init__(self):
         self.responses = {

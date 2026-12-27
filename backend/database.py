@@ -6,6 +6,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import make_url
 
 from backend.models import Base, Job
+from backend.services.timeline import install
 
 
 def create_database(database_url: str) -> Engine:
@@ -31,6 +32,7 @@ def initialize_database(engine: Engine) -> None:
     jobs = json.loads(jobs_file.read_text(encoding="utf-8"))
     with engine.begin() as connection:
         Base.metadata.create_all(connection)
+        install(connection)
         connection.execute(
             insert(Job).on_conflict_do_nothing(index_elements=["code"]), jobs
         )

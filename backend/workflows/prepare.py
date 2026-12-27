@@ -1,4 +1,4 @@
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from backend.models import Application, Candidate, EmailDraft, InboundEmail, Job, Resume
@@ -48,14 +48,18 @@ def prepare(engine, mid, model):
                 reply = email_writer.write(
                     model, person.name, job.title, app.analysis_json
                 )
-                db.add(
-                    EmailDraft(
-                        application_id=app.id,
-                        version=draft.version + 1 if draft else 1,
-                        recipient=person.normalized_email,
-                        **reply.model_dump(),
+                # Stage changes may commit while the model is producing a reply.
+                db.execute(text("BEGIN IMMEDIATE"))
+                db.refresh(app)
+                if app.stage != "closed" and app.resume_id == resume.id:
+                    db.add(
+                        EmailDraft(
+                            application_id=app.id,
+                            version=draft.version + 1 if draft else 1,
+                            recipient=person.normalized_email,
+                            **reply.model_dump(),
+                        )
                     )
-                )
         mail.stage = mail.status = "done"
         mail.error_code = mail.next_retry_at = None
         db.commit()

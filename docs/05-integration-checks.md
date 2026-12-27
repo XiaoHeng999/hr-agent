@@ -16,7 +16,7 @@ python -m backend.verify status
 
 ## 2. 独立验证模型
 
-在本机 .env 填入 `OPENAI_API_KEY`，运行 `python -m backend.verify model`。即使应用仍处于离线模式，这个显式命令也会向配置的模型提交仓库 A1 虚构简历的文本，可能产生 API 费用。它复用简历解析与证据校验逻辑，校验失败最多再生成一次。成功返回 `structured_parse` 和耗时，不读取邮箱或写入候选人库。
+在本机 .env 填入 `OPENAI_API_KEY`，运行 `python -m backend.verify model`。即使应用仍处于离线模式，这个显式命令也会向配置的模型提交仓库 A1 虚构简历的文本，可能产生 API 费用。它复用简历解析与证据校验逻辑，校验失败最多再生成一次。结果还会与 A1 的参考值逐字段对照，差异返回 `reference_mismatch` 和字段名。匹配成功返回 `structured_parse` 和耗时，不读取邮箱或写入候选人库。
 
 ## 3. 独立验证 Gmail 收件
 

@@ -2,6 +2,7 @@ from sqlalchemy import select, update
 
 from backend.models import Application, Candidate, EmailDraft, InboundEmail, Job, Resume
 from backend.schemas import Review
+from backend.services.grounding import phone_digits, sources
 
 
 def cached(session, sender, digest, version):
@@ -38,7 +39,9 @@ def archive(session, mail, resume, profile, digest, key, version, pages):
             person = Candidate(normalized_email=mail.sender, name=profile.name)
             session.add(person)
         elif (person.name and person.name.casefold() != profile.name.casefold()) or (
-            person.phone and profile.phone and person.phone != profile.phone
+            person.phone
+            and profile.phone
+            and phone_digits(person.phone) != phone_digits(profile.phone)
         ):
             raise Review("identity_conflict")
         person.name = profile.name
@@ -49,7 +52,11 @@ def archive(session, mail, resume, profile, digest, key, version, pages):
             file_hash=digest,
             storage_key=key,
             parser_version=version,
-            parsed_json={**profile.model_dump(mode="json"), "pages": pages},
+            parsed_json={
+                **profile.model_dump(mode="json"),
+                "pages": pages,
+                "sources": sources(profile, pages, mail.sender),
+            },
         )
         session.add(resume)
         session.flush()

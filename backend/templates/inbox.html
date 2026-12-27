@@ -3,22 +3,23 @@
 <div class="line"><div><small>招聘管理　/　{{'模拟邮箱' if cfg.mail_source=='fixture' else 'Gmail'}} · {{'离线模型' if cfg.ai_provider=='fixture' else 'OpenAI'}}</small>
 <h1>招聘收件箱</h1></div><button data-url="/sync">↻　同步邮件</button></div>
 {% if queue %}<a href="/applications">当前队列 · {{ {'pending':'待审批','overdue':'超时未回复','send_unknown':'发送待核对','manual_review':'人工处理'}[queue] }}　× 清除筛选</a>{% endif %}
-<div class="metrics">
-<section><small>已接收邮件</small><strong>{{rows|length}}</strong></section>
-<section><small>全部待审批草稿</small><strong>{{pending}}</strong></section>
-<section><small>需人工处理</small><strong>{{rows|selectattr('0.status','equalto','manual_review')|list|length}}</strong></section>
+<div class="metrics inbox">
+{% for url,label,number,icon in [('/applications','全部投递',all_count,'M3 5h18v14H3z M3 6l9 7 9-7'),('/applications?queue=pending','待审批草稿',pending,'M13 4H5v16h14v-8 M9 15l1-4 9-9 3 3-9 9z'),('/applications?queue=manual_review','需人工处理',manual,'M12 3L2 20h20z M12 9v4 M12 16v1')] %}
+<a href="{{url}}"><section><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="{{icon}}" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linejoin="round"/></svg><small>{{label}}</small><strong>{{number}}</strong></section></a>
+{% endfor %}
 </div>
-<section><form class="line"><h2>投递记录</h2><div class="tools">
+<section><form class="line"><h2>投递记录 <small>{{count}} 封 · {{cfg.report_timezone}}</small></h2>{% if queue %}<input type="hidden" name="queue" value="{{queue}}">{% endif %}<div class="tools">
 <select aria-label="筛选岗位" name="job"><option value="0">全部岗位</option>{% for j in jobs %}<option value="{{j.id}}" {{'selected' if j.id==job}}>{{j.title}}</option>{% endfor %}</select>
 <select aria-label="筛选处理状态" name="status"><option value="">全部状态</option>{% for k in ['done','duplicate','manual_review','retry_wait','pending'] %}<option value="{{k}}" {{'selected' if status==k}}>{{states[k]}}</option>{% endfor %}</select><button class="light">筛选</button></div></form>
 {% for mail,j,c,a in rows %}
-<div class="row"><div><b>{{c.name if c else mail.sender or '待识别邮件'}}</b><small>{{mail.received_at.strftime('%Y-%m-%d %H:%M')}} UTC</small></div>
+<div class="row"><div class="identity"><span class="avatar">{{c.name[0] if c and c.name else '!'}}</span><div><b>{{c.name if c else mail.sender or '待识别邮件'}}</b><small><a href="/intake/{{mail.id}}/events">{{mail.received_at|localtime(cfg.report_timezone)}} ↗</a></small></div></div>
 <div>{{j.title if j else '岗位未识别'}}<small>{{stages[a.stage] if a else mail.subject or '等待解析'}}</small></div>
 <div><span class="tag {{mail.status}}">{{states[mail.status]}}</span>
 {% if mail.error_code %}<small>{{reasons.get(mail.error_code,mail.error_code)}}</small>{% elif a and drafts.get(a.id) %}<small>{{'待审批' if drafts[a.id].status=='pending' else states.get(drafts[a.id].status,drafts[a.id].status)}}</small>{% endif %}</div>
 <div class="tools">{% if mail.status in ['manual_review','retry_wait'] %}
+{% if can_review(mail) %}<a href="/intake/{{mail.id}}/review">对照建档</a>{% endif %}
 {% if not mail.job_id %}<select aria-label="补选岗位">{% for j in jobs %}<option value="{{j.id}}">{{j.title}}</option>{% endfor %}</select>{% endif %}
 <button class="light" data-url="/intake/{{mail.id}}/retry">重试</button>{% endif %}
 {% if a %}<a href="/applications/{{a.id}}">查看申请 →</a>{% endif %}</div></div>
-{% else %}<p class="empty">暂无匹配投递。可同步邮件或调整筛选条件。</p>{% endfor %}</section>
+{% else %}<p class="empty">暂无匹配投递。可同步邮件或调整筛选条件。</p>{% endfor %}{% if count>30 %}<div class="tools">{% if page>1 %}<a href="{{request.url.include_query_params(page=page-1)}}">上一页</a>{% endif %} 第 {{page}} 页 {% if count>page*30 %}<a href="{{request.url.include_query_params(page=page+1)}}">下一页</a>{% endif %}</div>{% endif %}</section>
 {% endblock %}

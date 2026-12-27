@@ -15,7 +15,7 @@ def setup(engine, config):
     if config.ai_provider == "openai":
         from backend.integrations.openai_client import OpenAIModel
 
-        model = OpenAIModel(config)
+        model = OpenAIModel(config, engine)
     else:
         model = LocalModel()
     intake = Intake(engine, source, model, config.max_attachment_mb * 1024**2)

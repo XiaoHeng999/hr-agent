@@ -1,0 +1,7 @@
+{% set names={'auto_retry':'自动重试','parse_start':'开始提取简历字段','parse_retry':'字段校验失败，重新提取','cache_hit':'复用已核对的同版简历','manual_profile':'人工核对并建档','received':'登记邮件','attachment':'核对附件','parsing':'附件已保存','analyzing':'已归档，准备岗位分析','drafting':'岗位分析完成','done':'收件处理完成','duplicate':'识别到重复投递','retry_wait':'等待重试','retry':'人工发起重试','manual_review':'转入人工核对','stage':'更新招聘阶段','draft':'保存草稿','approved':'人工审批通过','sending':'取得发送权','sent':'确认已发送','simulated':'模拟发送完成','send_unknown':'发送结果待核对','cancelled':'取消草稿','superseded':'旧版草稿失效'} %}
+<section id="timeline"><h2>处理时间线 <small>{{cfg.report_timezone}}</small></h2>
+<ol class="timeline">{% for ev in events %}
+<li><div class="line"><b>{{names.get(ev.action,ev.action)}}{% if ev.detail and ev.detail.isdigit() %} · v{{ev.detail}}{% endif %}</b><time>{{ev.created_at|localtime(cfg.report_timezone)}}</time></div>
+{% if ev.detail and not ev.detail.isdigit() %}<small>{{stages.get(ev.detail,reasons.get(ev.detail,ev.detail))}}</small>{% endif %}
+{% if ev.mail_id %}<a href="/intake/{{ev.mail_id}}/events">投递 #{{ev.mail_id}}</a>{% endif %}</li>
+{% else %}<small>暂无事件。时间线从本次功能升级后开始记录。</small>{% endfor %}</ol></section>

@@ -46,6 +46,8 @@ hr-agent/
 │   ├── schemas.py               # 简历、分析、草稿与审批契约
 │   ├── api/
 │   │   ├── applications.py      # 列表、详情、业务阶段、审批与重试
+│   │   ├── directory.py         # 人才库、处理事件、用量统计
+│   │   ├── review.py            # 人工核对建档
 │   │   ├── reports.py           # 日报展示与快照
 │   │   └── operations.py        # 同步与健康检查
 │   ├── integrations/
@@ -53,6 +55,9 @@ hr-agent/
 │   │   ├── openai_client.py     # 模型请求、超时、结构化响应
 │   │   └── local.py             # 模拟邮件、固定模型输出
 │   ├── services/
+│   │   ├── grounding.py         # 字段与原文核对
+│   │   ├── timeline.py          # 状态与历史事件
+│   │   ├── usage.py             # 计量与费用估算
 │   │   ├── documents.py         # 附件检查、摘要和分页面文本
 │   │   ├── resume_parser.py     # 简历结构化与结果校验
 │   │   ├── deduplication.py     # 身份、材料版本与重复投递
@@ -84,6 +89,8 @@ hr-agent/
 │   └── model_responses/         # 固定模型返回，含异常样例
 ├── tests/
 │   ├── conftest.py              # 临时数据库与外部服务替身
+│   ├── test_grounding.py
+│   ├── test_workspace.py
 │   ├── test_intake.py
 │   ├── test_storage.py
 │   ├── test_config.py
@@ -102,7 +109,8 @@ hr-agent/
 │   ├── 02-stack-and-layout.md
 │   ├── 03-implementation-plan.md
 │   ├── 04-validation-and-delivery.md
-│   └── 05-integration-checks.md
+│   ├── 05-integration-checks.md
+│   └── 06-resume-quality.md
 ├── .env.example                 # 仅占位值
 ├── .gitignore
 ├── requirements.in              # 直接依赖及版本范围
@@ -133,6 +141,10 @@ hr-agent/
 
 | 方法与路径 | 行为 | 关键约束 |
 | --- | --- | --- |
+| `GET /candidates`、`POST /candidates/search` | 人才库与检索 | 按人分页，搜索词放在请求体 |
+| `GET /intake/{id}/events` | 投递时间线 | 仅显示工作流记录 |
+| `GET /intake/{id}/review`、`POST /intake/{id}/review` | 逐字段对照建档 | 限符合条件且未关联申请的文本简历 |
+| `GET /usage` | 模型用量统计 | 日期按业务时区计算 |
 | `GET /health` | 查看服务、数据库连接状态 | 不输出密钥和凭据路径 |
 | `POST /sync` | 触发一次收件处理 | 与定时任务共享去重逻辑 |
 | `GET /applications` | 查看申请和未关联邮件异常 | 支持岗位、状态筛选 |

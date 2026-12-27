@@ -2,6 +2,8 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VAUX · 招聘工作台</title>
 <link rel="stylesheet" href="/static/app.css"><script src="/static/app.js" defer></script></head>
 <body>{% set cfg=request.app.state.config %}{% set live=cfg.email_send_mode=='gmail' %}
-<header><nav><a class="brand" href="/applications"><b>V</b> VAUX <span>Talent OS</span></a><div class="tools"><a href="/applications">收件箱</a><a href="/reports/daily">招聘日报</a></div><span class="mode {{'live' if live}}">{{'Gmail 真实发送' if live else '本地模拟发送'}}</span></nav></header>
+<header><nav><a class="brand" href="/applications"><b>V</b> VAUX <span>Talent OS</span></a><div class="tools">{% for url,label in [('/applications','收件箱'),('/candidates','人才库'),('/reports/daily','招聘日报'),('/usage','AI 用量')] %}
+<a href="{{url}}" {% if request.url.path.startswith(url) %}aria-current="page"{% endif %}>{{label}}</a>
+{% endfor %}</div><span class="mode {{'live' if live}}">{{'Gmail 真实发送' if live else '本地模拟发送'}}</span></nav></header>
 <main><div id="error" role="alert" hidden></div>{% block content %}{% endblock %}</main>
 </body></html>

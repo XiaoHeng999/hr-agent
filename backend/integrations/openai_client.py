@@ -1,50 +1,55 @@
 import json
 from pathlib import Path
+from time import monotonic
 
 from openai import APIStatusError, OpenAI
 
 from backend.schemas import Profile, Review
+from backend.services.usage import record
+
+PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 
 class OpenAIModel:
-    def __init__(self, config):
+    def __init__(self, config, engine=None):
+        self.engine = engine
         self.model = config.openai_model
-        self.version = "openai-v1:" + self.model
+        self.version = "openai-v2:" + self.model
         self.client = OpenAI(
             api_key=config.openai_api_key.get_secret_value(), timeout=40, max_retries=0
         )
-        self.prompt = (
-            Path(__file__).resolve().parents[1] / "prompts/parse.md"
-        ).read_text()
 
     def parse_resume(self, pages, digest):
+        return self.generate("parse", pages, Profile).model_dump_json()
+
+    def generate(self, task, data, schema):
+        prompt = (PROMPTS / f"{task}.md").read_text()
+        start = monotonic()
+        response = None
+        success = False
         try:
             response = self.client.responses.parse(
                 model=self.model,
-                instructions=self.prompt,
-                input=json.dumps(pages, ensure_ascii=False),
-                text_format=Profile,
+                instructions=prompt,
+                input=json.dumps(data, ensure_ascii=False),
+                text_format=schema,
                 store=False,
             )
+            if not response.output_parsed:
+                raise Review("model_refused")
+            success = True
+            return response.output_parsed
         except APIStatusError as exc:
             if exc.status_code in (408, 429) or exc.status_code >= 500:
                 raise
             raise Review("model_request_rejected") from None
-        if not response.output_parsed:
-            raise Review("model_refused")
-        return response.output_parsed.model_dump_json()
-
-    def generate(self, task, data, schema):
-        prompt = (
-            Path(__file__).resolve().parents[1] / "prompts" / f"{task}.md"
-        ).read_text()
-        result = self.client.responses.parse(
-            model=self.model,
-            instructions=prompt,
-            input=json.dumps(data, ensure_ascii=False),
-            text_format=schema,
-            store=False,
-        )
-        if not result.output_parsed:
-            raise Review("model_refused")
-        return result.output_parsed
+        finally:
+            if self.engine is not None:
+                record(
+                    self.engine,
+                    task,
+                    self.model,
+                    round((monotonic() - start) * 1000),
+                    success,
+                    getattr(response, "usage", None),
+                )

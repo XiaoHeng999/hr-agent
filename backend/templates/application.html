@@ -1,22 +1,26 @@
 {% extends "base.html" %}
 {% block content %}
-<a href="/applications">← 返回收件箱</a>
+{% macro source(key) %}{% set page=profile.get('sources',{}).get(key) %}{% if page %}<a class="source" href="#page-{{page}}">第 {{page}} 页 ↘</a>{% endif %}{% endmacro %}
+<div class="line"><a href="/applications">← 返回收件箱</a><div class="tools"><a href="#original">简历原文</a><a href="#timeline">处理时间线</a><a href="#reply">邮件审批</a></div></div>
 <div class="line"><div><h1>{{person.name}}</h1><small>{{job.title}}　·　申请 #{{app.id}}　·　简历 #{{app.resume_id}}</small></div>
 <label>招聘阶段 <select id="stage" data-url="/applications/{{app.id}}" {{'disabled' if app.stage=='closed'}}>{% for k,v in stages.items() %}<option value="{{k}}" {{'selected' if app.stage==k}}>{{v}}</option>{% endfor %}</select></label></div>
 <div class="columns"><div>
-<section><h2>候选人资料</h2>
-<p>{{person.normalized_email}}　·　{{person.phone or '未提供电话'}}</p>
-{% for x in profile.education %}<p>{{x.school}}　{{x.degree or ''}}　{{x.year or ''}}</p>{% endfor %}
-{% for x in profile.experience %}<p>{{x.company}}　{{x.role or ''}}　{{x.start or ''}} – {{x.end or '未注明'}}</p>{% endfor %}
-{% for s in profile.skills %}<span class="tag">{{s}}</span> {% endfor %}
-{% for link in profile.links %}<small>{{link}}</small>{% endfor %}</section>
+<section><h2>候选人资料 {{source('name')}}</h2>
+{% if not profile.get('sources') %}<p class="warning">该简历来自早期版本，尚无逐字段来源。审批前请核对原文。</p>{% endif %}
+<p>{{profile.email}} {{source('email')}}　·　{{profile.phone or '未提供电话'}} {{source('phone')}}</p>
+{% for x in profile.education %}<p>{{x.school}}　{{x.degree or ''}}　{{x.year or ''}} {{source('education.'~loop.index0)}}</p>{% endfor %}
+{% for x in profile.experience %}<p>{{x.company}}　{{x.role or ''}}　{{x.start or ''}} – {{x.end or '未注明'}} {{source('experience.'~loop.index0)}}</p>{% endfor %}
+{% for s in profile.skills %}<span class="tag">{{s}} {{source('skills.'~loop.index0)}}</span> {% endfor %}
+{% for link in profile.links %}<small>{{link}} {{source('links.'~loop.index0)}}</small>{% endfor %}
+{% if others %}<article>其他申请{% for id,title,stage in others %}<a class="line role" href="/applications/{{id}}">{{title}} #{{id}} · {{stages[stage]}} →</a>{% endfor %}</article>{% endif %}</section>
 <section><h2>岗位证据 <small>要求版本 v{{app.job_version}}</small></h2>
 {% if app.analysis_json %}{% for item in app.analysis_json['items'] %}<article>
 <div class="line"><b>{{item.text}}</b><span class="tag {{item.status}}">{{evidence[item.status]}}</span></div>
 {% if item.quote %}<blockquote>{{item.quote}}　<a href="#page-{{item.page}}">第 {{item.page}} 页 ↘</a></blockquote>{% endif %}
 <p>追问　{{item.question}}</p></article>{% endfor %}{% else %}<p>分析尚未完成，请查看收件状态。</p>{% endif %}</section>
-<section><h2>简历原文</h2>{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
-</div><div><section class="editor">
+<section id="original"><h2>简历原文</h2>{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
+{% include 'timeline.html' %}
+</div><div><section id="reply" class="editor">
 {% if draft %}
 <div class="line"><h2>申请确认邮件</h2><span class="tag {{draft.status}}">v{{draft.version}} · {{'待审批' if draft.status=='pending' else states.get(draft.status,draft.status)}}</span></div>
 <p>收件人　<b>{{draft.recipient}}</b></p>
@@ -34,6 +38,7 @@
 <label>人工核对结果<select id="outcome"><option value="simulated">已找到模拟文件</option><option value="sent">已在 Gmail 发件箱找到邮件</option><option value="not_sent">已确认未发出</option></select></label>
 <label>邮件 ID 或模拟文件名<input id="receipt"></label>
 <button id="resolve">记录核对结果</button></div>{% endif %}
+{% if past %}<details><summary>历史草稿（{{past|length}}）</summary>{% for old in past %}<article>v{{old.version}} · {{states.get(old.status,old.status)}}<p>{{old.subject}}</p><pre>{{old.body}}</pre></article>{% endfor %}</details>{% endif %}
 {% if draft.provider_message_id %}<p>回执　{{draft.provider_message_id}}</p>{% endif %}
 {% else %}<p>暂无可审批草稿，请查看收件处理状态。</p>{% endif %}</section></div></div>
 {% endblock %}

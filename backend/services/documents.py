@@ -53,9 +53,14 @@ def extract(data):
             if pdf.needs_pass or pdf.page_count > 30:
                 raise Review("unsupported_pdf")
             pages = []
+            image_only = False
             size = 0
             for page in pdf:
                 text = page.get_text().strip()
+                if not text and page.get_images():
+                    image_only = True
+                if "�" in text or "\x00" in text:
+                    raise Review("unreadable_text")
                 size += len(text)
                 if size > 60000:
                     raise Review("text_too_long")
@@ -64,4 +69,6 @@ def extract(data):
         raise Review("invalid_pdf") from None
     if not any(pages):
         raise Review("no_text")
+    if image_only:
+        raise Review("mixed_scan")
     return pages

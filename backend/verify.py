@@ -123,9 +123,22 @@ def check_model(config):
     model = OpenAIModel(config)
     start = monotonic()
     try:
-        resume_parser.parse(
+        actual = resume_parser.parse(
             model, documents.extract(data), sha256(data).hexdigest(), "alex@example.com"
         )
+        expected = json.loads((ROOT / "model_responses/A1.json").read_text())
+        output = actual.model_dump(mode="json")
+        # Check a fixed reference without printing candidate data. Evidence wording may vary.
+        mismatches = [
+            k
+            for k, v in expected.items()
+            if k not in {"evidence", "skills", "links"} and v != output[k]
+        ]
+        for key in ("skills", "links"):
+            if set(expected[key]) != set(output[key]):
+                mismatches.append(key)
+        if mismatches:
+            return {"error": "reference_mismatch", "fields": mismatches}
         return {
             "structured_parse": True,
             "elapsed_ms": round((monotonic() - start) * 1000),

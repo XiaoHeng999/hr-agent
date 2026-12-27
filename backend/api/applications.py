@@ -1,12 +1,14 @@
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from pydantic import ValidationError
+from sqlalchemy import func, select, text, update
+from sqlalchemy.orm import Session, load_only
 
 from backend.models import (
     Application,
@@ -17,8 +19,10 @@ from backend.models import (
     Job,
     Resume,
 )
-from backend.schemas import Contract, Reply
+from backend.schemas import Contract, Profile, Reply, Review
 from backend.services.daily_report import queue_condition
+from backend.services.grounding import sources
+from backend.services.timeline import history
 from backend.workflows import approval
 from backend.workflows.prepare import latest
 
@@ -61,9 +65,12 @@ def home():
 def inbox(
     request: Request,
     job: int | None = None,
+    page: int = 1,
     status: str = "",
     queue: Literal["manual_review", "pending", "overdue", "send_unknown"] | None = None,
 ):
+    if not 1 <= page <= 100000:
+        raise HTTPException(422, "页码超出范围")
     with Session(request.app.state.engine) as db:
         q = (
             select(InboundEmail, Job, Candidate, Application)
@@ -83,10 +90,19 @@ def inbox(
             q = q.where(InboundEmail.job_id == job)
         if status:
             q = q.where(InboundEmail.status == status)
+        q = q.options(load_only(Application.id, Application.stage))
+        count = db.scalar(select(func.count()).select_from(q.subquery()))
+        rows = db.execute(q.limit(30).offset((page - 1) * 30)).all()
+        aids = {a.id for _, _, _, a in rows if a}
         drafts = {}
-        for draft in db.scalars(select(EmailDraft).order_by(EmailDraft.version)):
+        for draft in db.scalars(
+            select(EmailDraft)
+            .options(load_only(EmailDraft.application_id, EmailDraft.status))
+            .where(EmailDraft.application_id.in_(aids))
+            .order_by(EmailDraft.version)
+        ):
             drafts[draft.application_id] = draft
-        rows = db.execute(q).all()
+
         return views.TemplateResponse(
             request,
             "inbox.html",
@@ -97,7 +113,19 @@ def inbox(
                 "jobs": db.scalars(select(Job)).all(),
                 "job": job,
                 "status": status,
-                "pending": sum(d.status == "pending" for d in drafts.values()),
+                "pending": db.scalar(
+                    select(func.count())
+                    .select_from(EmailDraft)
+                    .filter_by(status="pending")
+                ),
+                "count": count,
+                "page": page,
+                "all_count": db.scalar(select(func.count()).select_from(InboundEmail)),
+                "manual": db.scalar(
+                    select(func.count())
+                    .select_from(InboundEmail)
+                    .filter_by(status="manual_review")
+                ),
             },
         )
 
@@ -109,14 +137,45 @@ def detail(request: Request, aid: int):
         if not app:
             raise HTTPException(404)
         draft = latest(db, aid)
+        person = db.get(Candidate, app.candidate_id)
+        profile = dict(db.get(Resume, app.resume_id).parsed_json)
+        if "sources" not in profile:
+            # Validate legacy entries for display only, preserving their audit record.
+            try:
+                parsed = Profile.model_validate(
+                    {k: profile[k] for k in Profile.model_fields}
+                )
+                profile["sources"] = sources(
+                    parsed, profile["pages"], person.normalized_email
+                )
+            except (ValidationError, KeyError, Review):
+                profile["sources"] = {}
+
         return views.TemplateResponse(
             request,
             "application.html",
             {
                 "app": app,
+                "events": history(db, aid),
+                "others": db.execute(
+                    select(Application.id, Job.title, Application.stage)
+                    .join(Job)
+                    .where(
+                        Application.candidate_id == app.candidate_id,
+                        Application.id != aid,
+                    )
+                ).all(),
+                "past": db.scalars(
+                    select(EmailDraft)
+                    .filter_by(application_id=aid)
+                    .where(EmailDraft.id != draft.id)
+                    .order_by(EmailDraft.version.desc())
+                ).all()
+                if draft
+                else [],
                 "job": db.get(Job, app.job_id),
-                "person": db.get(Candidate, app.candidate_id),
-                "profile": db.get(Resume, app.resume_id).parsed_json,
+                "person": person,
+                "profile": profile,
                 "draft": draft,
                 "digest": approval.fingerprint(draft) if draft else None,
                 "record": db.get(Approval, draft.id) if draft else None,
@@ -131,6 +190,7 @@ class Stage(Contract):
 @router.patch("/applications/{aid}")
 def stage(request: Request, aid: int, data: Stage):
     with Session(request.app.state.engine) as db, db.begin():
+        db.execute(text("BEGIN IMMEDIATE"))
         app = db.get(Application, aid)
         if not app or app.stage == "closed":
             raise HTTPException(409, "申请已关闭")
@@ -220,3 +280,51 @@ class Verification(Contract):
 @router.post("/drafts/{did}/reconcile")
 def reconcile(request: Request, did: int, data: Verification):
     return approval.reconcile(request.app.state.engine, did, data)
+
+
+def localtime(value, zone):
+    return (
+        value.replace(tzinfo=UTC)
+        .astimezone(ZoneInfo(zone))
+        .strftime("%Y-%m-%d %H:%M:%S")
+    )
+
+
+views.env.globals["reasons"].update(
+    {
+        "ambiguous_email": "简历含多个邮箱，请核对本人联系方式",
+        "unverified_record": "学校、雇主、职位或日期无法在同一段原文内核对",
+        "unverified_phone": "电话缺失、格式不明或与原文不一致",
+        "unverified_skill": "技能缺乏明确原文依据或存在重复",
+        "unverified_link": "作品链接不完整或与原文不符",
+        "unverified_quote": "证据页码或引文错误",
+        "invalid_dates": "经历日期无效或顺序颠倒",
+        "mixed_scan": "部分页面仅含图片，需人工核对",
+        "unreadable_text": "PDF 存在无法解码的字符",
+        "missing_section": "简历中的章节未被完整提取",
+    }
+)
+views.env.filters["localtime"] = localtime
+
+
+def can_review(mail):
+    return (
+        mail.status == "manual_review"
+        and mail.stage == "parsing"
+        and not mail.application_id
+        and mail.error_code
+        not in {
+            "identity_conflict",
+            "ambiguous_email",
+            "newer_submission_exists",
+            "unreadable_text",
+            "mixed_scan",
+            "no_text",
+            "invalid_pdf",
+            "unsupported_pdf",
+            "text_too_long",
+        }
+    )
+
+
+views.env.globals["can_review"] = can_review

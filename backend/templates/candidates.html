@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="line"><div><small>候选人管理　/　按邮箱归档</small><h1>人才库</h1></div><a href="/applications?queue=pending">处理待审批邮件 →</a></div>
+<section>
+<form id="lookup" class="tools">
+<input name="term" type="search" maxlength="100" aria-label="搜索候选人" placeholder="按姓名、邮箱或技能搜索" autocomplete="off">
+<select name="job" aria-label="筛选岗位"><option value="0">全部岗位</option>{% for j in jobs %}<option value="{{j.id}}">{{j.title}}</option>{% endfor %}</select>
+<select name="stage" aria-label="筛选阶段"><option value="">全部阶段</option>{% for key,value in stages.items() %}<option value="{{key}}">{{value}}</option>{% endfor %}</select>
+<button>搜索</button><a href="/candidates">重置</a>
+</form>
+<div id="results" aria-live="polite">{% include "candidate_rows.html" %}</div></section>
+{% endblock %}

@@ -1,0 +1,8 @@
+<small>共 {{total}} 位候选人　·　展开匹配人员的全部岗位申请</small>
+{% for person in people %}{% set c=person.candidate %}
+<article class="candidate">
+<div class="identity"><span class="avatar">{{(c.name or '?')[0]}}</span><div><b>{{c.name}}</b><small>{{c.normalized_email}}</small></div></div>
+<div>{% for skill in person.skills %}<span class="tag">{{skill}}</span> {% else %}<small>未列出技能</small>{% endfor %}</div>
+<div>{% for a,title in person.applications %}<a class="line role" href="/applications/{{a.id}}"><span>{{title}}　#{{a.id}}</span><span>{{stages[a.stage]}} →</span></a>{% endfor %}</div>
+</article>{% else %}<p class="empty">没有找到候选人，请调整搜索条件或同步邮件。</p>{% endfor %}
+{% if pages>1 %}<div class="tools"><button class="light" data-page="{{page-1}}" {{'disabled' if page==1}}>上一页</button>{{page}} / {{pages}}<button class="light" data-page="{{page+1}}" {{'disabled' if page>=pages}}>下一页</button></div>{% endif %}

@@ -127,3 +127,28 @@ class DailyReport(Base):
     timezone = Column(String, primary_key=True)
     generated_at = timestamp()
     metrics_json = Column(JSON, nullable=False)
+
+
+class WorkflowEvent(Base):
+    __tablename__ = "workflow_events"
+    id = Column(Integer, primary_key=True)
+    mail_id = Column(ForeignKey("inbound_emails.id"), index=True)
+    application_id = Column(ForeignKey("applications.id"), index=True)
+    action = Column(String, nullable=False)
+    detail = Column(String)
+    created_at = timestamp()
+
+
+class ModelCall(Base):
+    __tablename__ = "model_calls"
+    id = Column(Integer, primary_key=True)
+    service = Column(String, nullable=False)
+    model = Column(String, nullable=False)
+    elapsed_ms = Column(Integer, nullable=False)
+    success = Column(Integer, nullable=False)
+    input_tokens = Column(Integer)
+    cached_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    cost_nano_usd = Column(Integer)
+    created_at = timestamp()
+    __table_args__ = (Index("ix_calls_date_service", "created_at", "service"),)

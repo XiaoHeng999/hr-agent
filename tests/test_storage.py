@@ -35,7 +35,18 @@ def test_schema_and_uniqueness():
     engine = create_database("sqlite:///test.db")
     initialize_database(engine)
     initialize_database(engine)
-    assert len(inspect(engine).get_table_names()) == 8
+    assert set(inspect(engine).get_table_names()) == {
+        "jobs",
+        "candidates",
+        "resumes",
+        "applications",
+        "inbound_emails",
+        "email_drafts",
+        "approvals",
+        "daily_reports",
+        "workflow_events",
+        "model_calls",
+    }
     with Session(engine) as session:
         jobs = session.scalars(select(Job).order_by(Job.code)).all()
         assert [job.code for job in jobs] == ["AI-ENG", "BACKEND"]

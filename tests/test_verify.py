@@ -99,3 +99,21 @@ def test_readonly_receipt(monkeypatch):
         with pytest.raises(Review, match="receipt_mismatch"):
             verify.receipt(config, 1)
         send.assert_called_once()
+
+
+def test_model_reference_diff_is_redacted(monkeypatch):
+    import json
+
+    model = Mock()
+    monkeypatch.setattr(verify, "OpenAIModel", lambda _: model)
+    config = Settings(openai_api_key="test-only")
+    raw = (verify.ROOT / "model_responses/A1.json").read_text()
+    model.parse_resume.return_value = raw
+    assert verify.check_model(config)["structured_parse"]
+    data = json.loads(raw)
+    data["skills"].append("API")
+    model.parse_resume.return_value = json.dumps(data)
+    assert verify.check_model(config) == {
+        "error": "reference_mismatch",
+        "fields": ["skills"],
+    }

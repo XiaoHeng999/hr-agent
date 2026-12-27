@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="/applications">← 返回收件箱</a><h1>投递 #{{mail.id}}</h1>
+<section><h2>{{mail.subject or '待识别邮件'}}</h2><p>{{mail.sender or '发件人未确认'}}　·　{{states[mail.status]}}</p>
+{% if mail.error_code %}<p class="warning">{{reasons.get(mail.error_code,mail.error_code)}}</p>{% endif %}
+{% if mail.next_retry_at %}<p>下次重试 {{mail.next_retry_at|localtime(cfg.report_timezone)}}</p>{% endif %}
+{% if mail.application_id %}<a href="/applications/{{mail.application_id}}">打开对应申请 →</a>{% endif %}</section>
+{% include 'timeline.html' %}
+{% endblock %}

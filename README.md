@@ -18,7 +18,7 @@ python3.12 -m venv .venv
 curl -i http://127.0.0.1:8000/health
 ```
 
-正常响应为 HTTP 200 和 `{"status":"ok","database":"ok"}`。启动时会创建 `var/talent.db` 并读取 SQLite 表结构。无法读取时返回 HTTP 503，响应中不包含数据库路径或底层错误。已完成 A04–A05，自动建好 8 张表并按岗位代码加载 AI-ENG 和 BACKEND。重复启动不会覆盖已有岗位。按 Ctrl+C 停止服务。
+正常响应为 HTTP 200 和 `{"status":"ok","database":"ok"}`。启动时会创建 `var/talent.db` 并读取 SQLite 表结构。无法读取时返回 HTTP 503，响应中不包含数据库路径或底层错误。程序自动建好 10 张表并按岗位代码加载 AI-ENG 和 BACKEND。重复启动不会覆盖已有岗位。按 Ctrl+C 停止服务。
 
 ## 一键重置的离线演示
 
@@ -40,6 +40,13 @@ curl -i http://127.0.0.1:8000/health
 
 审批人固定为本机操作员 `local-operator`，不提供多人认证。离线端到端验证可执行 `.venv/bin/python -m pytest tests/test_approval.py -q`。Gmail 和 OpenAI 均只用模拟响应验证。
 
+## 资料复核和运行监控
+
+- [人才库](http://127.0.0.1:8000/candidates)按人展示全部申请。支持姓名、邮箱、技能、岗位和阶段组合筛选。搜索词使用 POST，避免出现在地址栏。
+- 在收件箱点击时间可查看投递事件。详情页提供来源页码、同人其他岗位、历史草稿以及审批与发送时间线。时间线只记录升级后的事件。
+- 未收录的文本 PDF 可在人工队列中对照原文录入。[字段核对与边界用例](docs/06-resume-quality.md)说明校验范围及新材料试验方法。请在审批前核对原件。
+- [AI 用量](http://127.0.0.1:8000/usage)按业务日、模型和服务统计应用请求、结构化响应数、耗时、token 和估算金额。未得到用量时标记未知，离线模板无模型开销。独立联调命令不计入应用统计。
+
 ## 配置与安全
 
 真实联调请先阅读[个人测试账号联调](docs/05-integration-checks.md)。运行 `.venv/bin/python -m backend.verify status` 可在不联网的情况下检查输入是否齐全。
@@ -56,7 +63,7 @@ curl -i http://127.0.0.1:8000/health
 .venv/bin/python -m pytest -q
 ```
 
-已验证 Python 3.12、FastAPI 0.168.5、SQLAlchemy 2.0.59、APScheduler 3.11.4、Jinja2 3.1.6、PyMuPDF 1.28.2 和 OpenAI SDK 2.54.0。49 项测试使用临时目录，隔离本地配置、凭据和数据库。覆盖启动、损坏数据库、外键、环境变量优先级、凭据及白名单校验。
+已验证 Python 3.12、FastAPI 0.168.5、SQLAlchemy 2.0.59、APScheduler 3.11.4、Jinja2 3.1.6、PyMuPDF 1.28.2 和 OpenAI SDK 2.54.0。95 项测试使用临时目录，隔离本地配置、凭据和数据库。覆盖启动、损坏数据库、外键、环境变量优先级、凭据及白名单校验。
 
 直接依赖列在 [requirements.in](requirements.in)，安装使用已锁定的 [requirements.txt](requirements.txt)。修改依赖时可用 `uv pip compile requirements.in --python .venv/bin/python --universal --output-file requirements.txt` 更新锁定文件。
 

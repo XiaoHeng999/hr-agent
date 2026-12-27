@@ -16,7 +16,7 @@ class Contract(BaseModel):
 class Education(Contract):
     school: Text
     degree: Text | None
-    year: int | None
+    year: Annotated[int, Field(strict=True, ge=1900, le=2200)] | None
 
 
 class Experience(Contract):
@@ -27,7 +27,7 @@ class Experience(Contract):
 
 
 class Evidence(Contract):
-    page: int = Field(ge=1)
+    page: int = Field(ge=1, strict=True)
     quote: Text
 
 

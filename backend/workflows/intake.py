@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from backend.models import InboundEmail, Job
+from backend.models import InboundEmail, Job, WorkflowEvent
 from backend.schemas import Review
 from backend.services import deduplication, documents, resume_parser
 from backend.workflows.prepare import prepare
@@ -96,6 +96,9 @@ class Intake:
         with Session(self.engine, expire_on_commit=False) as db:
             mail = db.get(InboundEmail, mid)
             db.commit()
+            if mail.status == "retry_wait":
+                db.add(WorkflowEvent(mail_id=mid, action="auto_retry"))
+                db.commit()
             if mail.application_id:
                 return prepare(self.engine, mid, self.model)
             checkpoint = self.folder / f"{mid}.pdf"
@@ -126,7 +129,22 @@ class Intake:
             pages = []
             if resume is None:
                 pages = documents.extract(data)
-                profile = resume_parser.parse(self.model, pages, digest, mail.sender)
+
+                def start_attempt(attempt):
+                    db.add(
+                        WorkflowEvent(
+                            mail_id=mid,
+                            action="parse_retry" if attempt else "parse_start",
+                        )
+                    )
+                    db.commit()
+
+                profile = resume_parser.parse(
+                    self.model, pages, digest, mail.sender, on_attempt=start_attempt
+                )
+            else:
+                db.add(WorkflowEvent(mail_id=mid, action="cache_hit"))
+                db.commit()
             with db.begin():
                 deduplication.archive(
                     db, mail, resume, profile, digest, checkpoint.name, version, pages

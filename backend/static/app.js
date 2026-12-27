@@ -48,3 +48,80 @@ if(verify) byId("resolve").onclick=()=>{
   button.dataset.url="/drafts/"+verify.dataset.id+"/reconcile";
   submit(button,{version:Number(verify.dataset.version),result,receipt});
 };
+
+const lookup = byId("lookup");
+if (lookup) {
+  const results = byId("results");
+  let current;
+  async function search(page = 1) {
+    current?.abort();
+    current = new AbortController();
+    try {
+      const fields = Object.fromEntries(new FormData(lookup));
+      fields.job = Number(fields.job);
+      const res = await fetch("/candidates/search", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        signal: current.signal, body: JSON.stringify({...fields,page})
+      });
+      if (!res.ok) throw new Error();
+      results.innerHTML = await res.text();
+    } catch (e) {
+      if (e.name !== "AbortError") results.textContent = "搜索失败，请稍后重试。";
+    }
+  }
+  lookup.onsubmit = event => { event.preventDefault(); search(); };
+  lookup.onchange = event => { if (event.target.tagName === "SELECT") search(); };
+  results.onclick = event => {
+    if (event.target.dataset.page) {
+      search(Number(event.target.dataset.page));
+      lookup.scrollIntoView();
+    }
+  };
+}
+
+const review = byId("review");
+if (review) {
+  for (const button of review.querySelectorAll(".add")) {
+    button.onclick = () => {
+      const list = byId(button.dataset.key);
+      const entry = list.firstElementChild.cloneNode(true);
+      entry.querySelectorAll("input").forEach(input => { input.value = ""; });
+      list.append(entry);
+      entry.querySelector("input").focus();
+    };
+  }
+  review.onsubmit = async event => {
+    event.preventDefault();
+    const save = review.querySelector('button:not([type])');
+    save.disabled = true;
+    const value = key => review.elements.namedItem(key).value.trim();
+    const rows = id => [...byId(id).children].map(entry => {
+      const fields = {};
+      entry.querySelectorAll("input").forEach(input => {
+        const raw = input.value.trim();
+        fields[input.name] = raw ? (input.type === "number" ? Number(raw) : raw) : null;
+      });
+      return fields;
+    }).filter(row => Object.values(row).some(Boolean));
+    const profile = {
+      name:value("name"),email:value("email"),phone:value("phone") || null,
+      education:rows("education"),experience:rows("experience"),
+      skills:value("skills").split(/[,，、]/).map(s=>s.trim()).filter(Boolean),
+      links:value("links").split("\n").map(s=>s.trim()).filter(Boolean),evidence:[]
+    };
+    try {
+      const res = await fetch(location.pathname, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({digest:review.dataset.digest,profile})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.detail==="string" ? data.detail : "请核对字段格式，教育与工作经历分别需要院校和单位。");
+      location.assign("/applications/" + data.application_id);
+    } catch (e) {
+      byId("error").hidden = false;
+      byId("error").textContent = e.message;
+      save.disabled = false;
+      window.scrollTo(0,0);
+    }
+  };
+}
