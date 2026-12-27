@@ -2,79 +2,70 @@ import re
 
 from backend.schemas import Finding, Findings, Review
 
-# Offline evidence rules for the two sample job descriptions.
-RULES = {
-    "AI1": ("Python automation service", "自动化服务中哪些环节由你独立负责？"),
-    "AI2": ("Integrated a model API", "如何处理模型返回不符合预期的字段？"),
-    "AI3": ("bounded retries", "哪些异常可以重试，如何避免重复执行？"),
-    "AI4": ("Deployed", "能否举例说明你负责的部署和线上维护工作？"),
-    "BE1": ("Python automation service", "如何设计这个服务的接口？"),
-    "BE2": ("SQL", "能否举例介绍一次 SQL 查询优化？"),
-    "BE3": ("REST API", "你如何设计 API 版本和错误响应？"),
+# Bilingual action vocabulary; no job IDs or full job descriptions.
+ACTIONS = {
+    "retry": r"重试|重新尝试|\bretr(?:y|ies|ied|ying)\b",
+    "deploy": r"部署|上线|发布|\bdeploy\w*|rollout",
+    "maintain": r"运维|维护|监控|\bmaint(?:ain|enance)\w*|monitor\w*",
+    "independent": r"独立|independent\w*",
+    "automation": r"自动化|\bautomat\w*",
+    "rest": r"\brest(?:ful)?\b",
+    "model": r"模型|\bllm\b|\bmodel\b",
+    "structured": r"结构化|structured|schema",
+    "validate": r"校验|验证|validat\w*",
+    "query": r"查询|\bquer(?:y|ies)\b",
 }
+NEGATED = re.compile(r"从未|未曾|没有使用|无相关|未使用|未负责|不会|不熟悉|\b(?:no|never|without|not)\b", re.I)
 
 
-def offline(requirements, pages):
-    rows = []
-    for req in requirements:
-        key = req["id"]
-        term, question = RULES.get(key, (None, "请介绍相关项目中的实际职责。"))
-        page, quote = next(
-            (
-                (i, line)
-                for i, p in enumerate(pages, 1)
-                for line in p.splitlines()
-                if term
-                and (
-                    term in line
-                    or (key == "AI1" and "开发自动化服务" in line and "Python" in line)
-                )
-            ),
-            (None, None),
-        )
-        state = "partial" if key in {"AI4", "BE2"} else "supported"
-        rows.append(
-            Finding(
-                id=key,
-                status=state if quote else "not_mentioned",
-                page=page,
-                quote=quote,
-                question=question,
-            )
-        )
-    return Findings(findings=rows)
+def concepts(text):
+    tokens = {word.lower() for word in re.findall(r"[A-Za-z][A-Za-z0-9+#.\-]*", text)
+              if len(word) > 1 and word.lower() not in {"the", "and", "or", "with", "in", "of", "to", "for"}}
+    for action, pattern in ACTIONS.items():
+        if re.search(pattern, text, re.I | re.ASCII):
+            tokens.add(action)
+    return tokens
 
 
 def relevant_quote(requirement, quote):
-    # Conservative checks for the sample job descriptions. An exact substring
-    # can still describe an unrelated activity.
-    if requirement == "接入模型 API 并校验结构化输出":
-        return bool(re.search(r"模型|LLM|model|结构化|structured|schema", quote, re.I))
-    if requirement == "设计具有失败重试机制的工作流":
-        return bool(re.search(r"重试|重新尝试|retry|retries|retried", quote, re.I))
-    if requirement == "独立部署和维护服务":
-        return bool(re.search(
-            r"部署|运维|维护|上线|值班|监控|发布|deploy|maintain|maintenance|"
-            r"operat(?:e|ing|ion)|on.call|monitor|rollout|rolled out",
-            quote, re.I,
-        ))
-    if requirement == "设计并实现 REST API":
-        return bool(re.search(r"(?<![a-z])rest(?:ful)?(?![a-z])|接口|端点|endpoint|(?<![a-z])apis?(?![a-z])", quote, re.I))
-    return True
+    if NEGATED.search(quote):
+        return False
+    need, have = concepts(requirement), concepts(quote)
+    if "retry" in need and "retry" not in have:
+        return False
+    if "rest" in need and "rest" not in have:
+        return False
+    if need & {"deploy", "maintain"} and not have & {"deploy", "maintain"}:
+        return False
+    if need & {"model", "structured"} and not have & {"model", "structured"}:
+        return False
+    if not need:
+        return any(pair in quote for pair in re.findall(r"(?=([一-鿿]{2}))", requirement))
+    return bool(need & have)
 
 
 def supported_status(requirement, quote, status):
-    if status != "supported":
-        return status
-    criteria = {
-        "使用 Python 开发自动化服务": [r"python", r"自动化|automat"],
-        "接入模型 API 并校验结构化输出": [r"api", r"结构化|structured|schema", r"校验|验证|validat"],
-        "独立部署和维护服务": [r"独立|independent", r"deploy|部署", r"维护|运维|maintain"],
-        "设计并实现 REST API": [r"rest", r"设计|design", r"实现|implement"],
-    }
-    if any(not re.search(term, quote, re.I) for term in criteria.get(requirement, [])):
+    if status == "supported" and not concepts(requirement) <= concepts(quote):
         return "partial"
     return status
+
+
+def offline(requirements, pages):
+    # Lexical matches alone are only partial evidence.
+    lines = [(i, line) for i, p in enumerate(pages, 1) for line in p.splitlines() if line.strip()]
+    rows = []
+    for req in requirements:
+        text = req["text"]
+        need = concepts(text)
+        candidates = [(len(need & concepts(line)) + int(text in line), i, line)
+                      for i, line in lines if relevant_quote(text, line)]
+        score, page, quote = max(candidates, default=(0, None, None), key=lambda x: x[0])
+        rows.append(Finding(
+            id=req["id"], status="partial" if score else "not_mentioned",
+            page=page if score else None, quote=quote if score else None,
+            question=f"关于「{text}」，请说明你在具体项目中的职责和验证结果。",
+        ))
+    return Findings(findings=rows)
 
 
 def locate_quote(quote, pages, originals, page):
