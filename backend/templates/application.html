@@ -65,9 +65,11 @@
 {% if profile.uncited %}
 <details><summary>检查未被逐行引用的原文（{{profile.uncited|length}} 行）</summary>
 <small>包含标题、已按页核对的信息和可能漏提的内容。</small>
+{% set rendered = namespace(page=0, lines=[]) %}
 {% for page,number in profile.uncited %}
+{% if rendered.page != page %}{% set rendered.page=page %}{% set rendered.lines=profile.pages[page-1].splitlines() %}{% endif %}
 <p><a href="#edu-{{page}}-{{number}}">第 {{page}} 页 · 第 {{number}} 行</a>
-{{profile.pages[page-1].splitlines()[number-1]}}</p>
+{{rendered.lines[number-1]}}</p>
 {% endfor %}
 </details>
 {% endif %}{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small>{% set p=loop.index %}<pre>{% for text in page.splitlines() %}<span id="edu-{{p}}-{{loop.index}}">{{text}}</span>{% if not loop.last %}{{'\n'}}{% endif %}{% endfor %}</pre></article>{% endfor %}</section>
