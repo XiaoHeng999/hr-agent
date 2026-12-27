@@ -56,18 +56,40 @@ def bind(profile, pages, refs, *, normalize=False):
                 raise Review("unverified_record")
             job.kind = kind
 
+    # Bound a nested project by the closest explicit work header.
+    owner = None
+    owners = {}
+    for j, (_, _, line, _, _) in enumerate(lines):
+        if section(line):
+            owner = None
+        if j in starts:
+            owner = starts[j][1].company
+        owners[j] = owner
+
     projects = []
     for project in profile.projects:
         title = clean(project.name).casefold()
         hits = [j for j, (_, _, line, _, _) in enumerate(lines)
                 if line.casefold().startswith(title) and has_term(line, title)
-                and not section(line) and j not in starts]
+                and not section(line) and j not in starts
+                and not re.search(r"续页|续写|[（(]续[）)]|continued", line, re.I)]
+        if len(hits) > 1:
+            # A repeat on another page is ambiguous without dated evidence.
+            fields = [x for x in (project.start, project.end, project.role) if x]
+            if fields:
+                hits = [j for j in hits if all(has_term(lines[j][2], x) for x in fields)]
+            elif project.employer:
+                hits = [j for j in hits if owners[j] == project.employer]
         if len(hits) != 1:
             if normalize:
                 continue
             raise Review("unverified_record")
         j = hits[0]
         key = f"projects.{len(projects)}"
+        if normalize:
+            project.employer = owners[j]
+        elif project.employer and project.employer != owners[j]:
+            raise Review("unverified_record")
         projects.append(project)
         starts[j] = (key, project)
         refs[key], refs[key + ".line"] = lines[j][:2]
@@ -79,7 +101,13 @@ def bind(profile, pages, refs, *, normalize=False):
         block = []
         for k in range(j, len(lines)):
             row = lines[k]
-            if row[0] != p or (k > j and (k in starts or section(row[2]))):
+            if row[0] != p and row[1] == 1:
+                # Only a marked continuation can extend an activity across pages.
+                title = item.name if key.startswith("projects.") else item.company
+                if not (has_term(row[2], title) and re.search(
+                        r"续页|续写|[（(]续[）)]|continued", row[2], re.I)):
+                    break
+            if k > j and (k in starts or section(row[2])):
                 break
             block.append(row)
         if key.startswith("projects."):
@@ -93,20 +121,26 @@ def bind(profile, pages, refs, *, normalize=False):
             start, end = date_value(item.start), date_value(item.end)
             if start and end and start > end:
                 raise Review("invalid_dates")
-        block_text = "\n".join(row[4] for row in block)
+        parts = {}
+        for row in block:
+            parts.setdefault(row[0], []).append(row)
+        texts = {page: "\n".join(row[4] for row in part) for page, part in parts.items()}
         for field in ("technologies", "contributions"):
             kept = []
             for value in getattr(item, field):
                 number = None
                 if field == "technologies":
-                    for _, n, line, _, _ in block:
+                    for page, n, line, _, _ in block:
                         if has_term(BARE_REPO.sub("", URL.sub("", line)), value):
                             number = n
                             break
                 else:
-                    raw = locate_quote(value, [block_text], [block_text], 1)
+                    for page, block_text in texts.items():
+                        raw = locate_quote(value, [block_text], [block_text], 1)
+                        if raw:
+                            break
                     if raw:
-                        number = block[0][1] + block_text.count("\n", 0, block_text.index(raw))
+                        number = parts[page][0][1] + block_text.count("\n", 0, block_text.index(raw))
                         if normalize:
                             value = raw
                         elif value != raw:
@@ -115,7 +149,7 @@ def bind(profile, pages, refs, *, normalize=False):
                     if not normalize:
                         raise Review("unverified_record")
                     continue
-                refs[f"{key}.{field}.{len(kept)}"] = p
+                refs[f"{key}.{field}.{len(kept)}"] = page
                 refs[f"{key}.{field}.{len(kept)}.line"] = number
                 kept.append(value)
             if normalize:

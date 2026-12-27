@@ -55,6 +55,7 @@ class Experience(Activity):
 
 class Project(Activity):
     name: Text
+    employer: Text | None = None
 
 
 class Evidence(Contract):

@@ -33,7 +33,7 @@
 <article>
 <b>{{x.company if group=='experience' else x.name}}</b>
 {% if x.kind %}<span class="tag">{{'实习' if x.kind=='internship' else '工作'}}</span>{% endif %}
-{{activity_ref(key)}}
+{{activity_ref(key)}}{% if x.employer %}<small>所属单位 · {{x.employer}}</small>{% endif %}
 {% if x.role %}<div>{{x.role}}</div>{% endif %}
 {% if x.start or x.end %}<small>{{x.start or '未注明'}} – {{x.end or '未注明'}}</small>{% endif %}
 {% for quote in x.contributions %}<p>{{quote}} {{activity_ref(key~'.contributions.'~loop.index0)}}</p>{% endfor %}

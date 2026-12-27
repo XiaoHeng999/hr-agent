@@ -99,3 +99,22 @@ def test_activity_review_and_detail(tmp_path):
         assert "工作与实习" in html and "项目经历" in html
         assert "实习</span>" in html and "工作</span>" in html
         assert 'href="#edu-1-13"' in html and 'id="edu-1-13"' in html
+
+
+def test_scoped_projects_across_pages():
+    profile = sample()
+    first, second = profile.projects
+    second.name = first.name
+    first.start, second.start = "2024.03", "2024.07"
+    first.contributions = ["Worked in Rust"]
+    first.technologies = ["Rust","Vue"]
+    pages = ["Alex Smith\nalex@example.com\nInternships\nExample Studio | Developer\n"
+             "2024.01 - 2024.05\nBuilt a Python importer.\nArchive 2024.03",
+             "Archive (continued)\nWorked in Rust\nWork experience\nCity Lab | Engineer\n"
+             "2024.06 - 2025.08\nDeployed a Go service.\nArchive 2024.07\nCreated a Vue dashboard.\nSkills\nPython, Go, Rust, Vue, SQL"]
+    refs = sources(profile, pages, profile.email, normalize_activities=True)
+    assert [p.employer for p in profile.projects] == ["Example Studio", "City Lab"]
+    assert first.technologies == ["Rust"]
+    assert refs["projects.0.contributions.0"] == 2
+    assert refs["projects.0.contributions.0.line"] == 2
+    assert sources(profile, pages, profile.email) == refs
