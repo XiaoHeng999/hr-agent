@@ -1,0 +1,31 @@
+{
+  "name": "林安",
+  "email": "lin@example.com",
+  "phone": null,
+  "education": [
+    {
+      "school": "示例大学",
+      "degree": "软件工程",
+      "year": null
+    }
+  ],
+  "experience": [
+    {
+      "company": "模拟科技",
+      "role": "自动化工程师",
+      "start": null,
+      "end": null
+    }
+  ],
+  "skills": [
+    "Python",
+    "SQL"
+  ],
+  "links": [],
+  "evidence": [
+    {
+      "page": 1,
+      "quote": "开发自动化服务"
+    }
+  ]
+}

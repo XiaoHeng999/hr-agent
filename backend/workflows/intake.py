@@ -1,0 +1,138 @@
+import re
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from pathlib import Path
+from threading import Lock
+
+from sqlalchemy import or_, select
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.orm import Session
+
+from backend.models import InboundEmail, Job
+from backend.schemas import Review
+from backend.services import deduplication, documents, resume_parser
+from backend.workflows.prepare import prepare
+
+
+def now():
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+class Intake:
+    def __init__(self, engine, source, model, limit):
+        self.engine = engine
+        self.source = source
+        self.model = model
+        self.limit = limit
+        self.folder = Path(engine.url.database).parent / "attachments"
+        self.lock = Lock()
+
+    def sync(self, discover=True):
+        if not self.lock.acquire(blocking=False):
+            return {"busy": True}
+        try:
+            counts = {
+                "registered": 0,
+                "done": 0,
+                "duplicate": 0,
+                "manual_review": 0,
+                "retry_wait": 0,
+            }
+            try:
+                mailbox = self.source.mailbox
+                if discover:
+                    keys = list(self.source.list_messages())
+                    with self.engine.begin() as conn:
+                        for key in keys:
+                            counts["registered"] += conn.execute(
+                                insert(InboundEmail)
+                                .values(mailbox=mailbox, message_id=key)
+                                .on_conflict_do_nothing(
+                                    index_elements=["mailbox", "message_id"]
+                                )
+                            ).rowcount
+            except Exception:  # noqa: BLE001 - isolate provider failures without logging personal data
+                return {"error": "source_unavailable"}
+            with Session(self.engine) as db:
+                ids = db.scalars(
+                    select(InboundEmail.id)
+                    .where(
+                        InboundEmail.mailbox == mailbox,
+                        InboundEmail.status.in_(["pending", "retry_wait"]),
+                        or_(
+                            InboundEmail.next_retry_at.is_(None),
+                            InboundEmail.next_retry_at <= now(),
+                        ),
+                    )
+                    .order_by(InboundEmail.id)
+                ).all()
+            for mid in ids:
+                try:
+                    result = self.process(mid)
+                except Review as exc:
+                    result = self.fail(mid, str(exc))
+                except Exception:  # noqa: BLE001 - isolate provider failures without logging personal data
+                    result = self.fail(mid, "processing_error", retry=True)
+                counts[result] += 1
+            return counts
+        finally:
+            self.lock.release()
+
+    def fail(self, mid, code, retry=False):
+        with Session(self.engine) as db, db.begin():
+            mail = db.get(InboundEmail, mid)
+            mail.error_code = code
+            mail.next_retry_at = None
+            mail.status = "manual_review"
+            if retry and mail.attempts < 3:
+                mail.status = "retry_wait"
+                mail.next_retry_at = now() + timedelta(
+                    seconds=(10, 30, 90)[mail.attempts]
+                )
+                mail.attempts += 1
+            return mail.status
+
+    def process(self, mid):
+        with Session(self.engine, expire_on_commit=False) as db:
+            mail = db.get(InboundEmail, mid)
+            db.commit()
+            if mail.application_id:
+                return prepare(self.engine, mid, self.model)
+            checkpoint = self.folder / f"{mid}.pdf"
+            if mail.stage == "parsing" and checkpoint.exists():
+                data = checkpoint.read_bytes()
+            else:
+                raw = self.source.get_message(mail.message_id)
+                msg, mail.sender, mail.subject = documents.envelope(raw)
+                match = re.match(r"^\[([A-Z0-9-]+)\]", mail.subject)
+                if not mail.job_id and match:
+                    mail.job_id = db.scalar(select(Job.id).filter_by(code=match[1]))
+                mail.stage = "attachment"
+                db.commit()
+                if not mail.job_id:
+                    raise Review("unknown_job")
+                data = documents.attachment(msg, self.limit)
+                self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+                temp = checkpoint.with_suffix(".tmp")
+                temp.write_bytes(data)
+                temp.replace(checkpoint)
+                mail.stage = "parsing"
+                db.commit()
+            digest = sha256(data).hexdigest()
+            version = self.model.version
+            resume = deduplication.cached(db, mail.sender, digest, version)
+            db.commit()
+            profile = None
+            pages = []
+            if resume is None:
+                pages = documents.extract(data)
+                profile = resume_parser.parse(self.model, pages, digest, mail.sender)
+            with db.begin():
+                deduplication.archive(
+                    db, mail, resume, profile, digest, checkpoint.name, version, pages
+                )
+                if mail.status == "duplicate":
+                    return mail.status
+                mail.stage = "analyzing"
+                mail.status = "pending"
+            return prepare(self.engine, mid, self.model)

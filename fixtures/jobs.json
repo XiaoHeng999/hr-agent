@@ -1,0 +1,11 @@
+[
+  {"code":"AI-ENG","title":"AI 自动化工程师","version":1,"requirements_json":[
+    {"id":"AI1","text":"使用 Python 开发自动化服务"},
+    {"id":"AI2","text":"接入模型 API 并校验结构化输出"},
+    {"id":"AI3","text":"设计具有失败重试机制的工作流"},
+    {"id":"AI4","text":"独立部署和维护服务"}]},
+  {"code":"BACKEND","title":"后端工程师","version":1,"requirements_json":[
+    {"id":"BE1","text":"使用 Python 开发后端服务"},
+    {"id":"BE2","text":"使用 SQL 实现数据查询"},
+    {"id":"BE3","text":"设计并实现 REST API"}]}
+]

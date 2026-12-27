@@ -1,0 +1,46 @@
+{
+  "name": "Alex Chen",
+  "email": "alex@example.com",
+  "phone": null,
+  "education": [
+    {
+      "school": "Example Institute",
+      "degree": "BSc Computer Science",
+      "year": 2023
+    }
+  ],
+  "experience": [
+    {
+      "company": "Example Labs",
+      "role": "Automation Engineer",
+      "start": "2023-08",
+      "end": null
+    }
+  ],
+  "skills": [
+    "Python",
+    "SQL",
+    "FastAPI"
+  ],
+  "links": [
+    "https://example.com/alex"
+  ],
+  "evidence": [
+    {
+      "page": 1,
+      "quote": "Built a Python automation service using FastAPI and SQL."
+    },
+    {
+      "page": 2,
+      "quote": "Integrated a model API and validated structured outputs."
+    },
+    {
+      "page": 2,
+      "quote": "Designed a document workflow with bounded retries."
+    },
+    {
+      "page": 2,
+      "quote": "Deployed a production service with health checks."
+    }
+  ]
+}

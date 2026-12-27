@@ -1,0 +1,29 @@
+# Python and local tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Configuration, personal OAuth credentials and application data
+.env
+.env.*
+!.env.example
+var/
+secrets/
+client.json
+client_secret*.json
+credentials*.json
+token*.json
+*.sqlite*
+*.db
+*.db-*
+
+# Local recordings, exports and working files
+work/
+deliverables/
+*.mp4
+*.webm

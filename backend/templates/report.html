@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="line">
+<div><small>{{zone}}　·　每日 {{'%02d'|format(cfg.report_hour)}}:00 自动生成</small>
+<h1>招聘日报</h1></div>
+<div class="tools">
+<form action="/reports/daily" class="tools">
+<input type="date" aria-label="业务日期" name="day" value="{{day}}" max="{{today}}" required>
+<button class="light">查看</button>
+</form>
+<button data-url="/reports/daily?day={{day}}">{{'更新快照' if saved else '保存快照'}}</button>
+</div></div>
+<small>{{'已保存' if saved else '实时预览'}}　·　统计截止 {{cutoff.strftime('%Y-%m-%d %H:%M:%S')}}　·　{{'更新将覆盖此日期的快照' if saved else '预览不会写入数据库'}}</small>
+<div class="metrics report">
+{% for label,key in [('新增候选人','new_candidates'),('新增岗位申请','new_applications'),('重复投递','duplicates'),('真实发送','sent')] %}
+<section><small>{{label}}</small><strong>{{m[key]}}</strong></section>{% endfor %}
+</div>
+<div class="dashboard"><section>
+<h2>岗位进度</h2><small>新增按所选日期统计，阶段人数截至快照生成时</small>
+{% for j in m.jobs %}<article>
+<div class="line"><b>{{j.title}}</b><span class="tag done">当日 +{{j.new}}</span></div>
+<div class="progress">{% for key in stages %}{% if j.stages.get(key) %}<svg width="{{100*j.stages[key]/j.total}}%" height="12" class="{{key}}" role="img" aria-label="{{stages[key]}} {{j.stages[key]}}"><rect width="100%" height="12" fill="currentColor"/></svg>{% endif %}{% endfor %}</div>
+<div class="line breakdown">{% for key,label in stages.items() %}<span><i class="{{key}}"></i>{{label}}　<b>{{j.stages.get(key,0)}}</b></span>{% endfor %}</div>
+</article>{% endfor %}
+</section>
+<section><h2>待处理事项</h2><small>包含此前业务日积压的开放申请</small>
+{% for key,label in [('pending','草稿待审批'),('overdue','超过 24 小时未回复'),('manual_review','收件需人工处理'),('send_unknown','发送结果待核对')] %}
+<article class="line"><a href="/applications?queue={{key}}">{{label}} ↗</a><b>{{m[key]}}</b></article>
+{% endfor %}<small>点击查看当前队列，各项可能重叠。</small></section></div>
+{% if history %}<section><h2>最近保存的日报</h2>{% for date in history %}<a class="tag" href="?day={{date}}">{{date}}</a> {% endfor %}</section>{% endif %}
+{% endblock %}

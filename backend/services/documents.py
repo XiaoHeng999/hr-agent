@@ -1,0 +1,67 @@
+from email import policy
+from email.parser import BytesParser
+
+import pymupdf
+from email_validator import EmailNotValidError, validate_email
+
+from backend.schemas import Review
+
+
+def envelope(raw):
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    try:
+        (header,) = msg.get_all("From", [])
+        (address,) = header.addresses
+        if header.defects:
+            raise Review("invalid_sender")
+        sender = validate_email(
+            address.addr_spec, check_deliverability=False
+        ).normalized.casefold()
+    except (ValueError, AttributeError, EmailNotValidError):
+        raise Review("invalid_sender") from None
+    return msg, sender, str(msg.get("Subject", "")).strip()
+
+
+def attachment(msg, limit):
+    parts = [
+        p
+        for p in msg.walk()
+        if p.get_filename()
+        or p.is_attachment()
+        or p.get_content_type() == "application/pdf"
+    ]
+    if not parts:
+        raise Review("missing_attachment")
+    if len(parts) != 1:
+        raise Review("multiple_attachments")
+    part = parts[0]
+    data = part.get_payload(decode=True) or b""
+    if len(data) > limit:
+        raise Review("attachment_too_large")
+    if (
+        part.get_content_type() != "application/pdf"
+        or not (part.get_filename() or "").lower().endswith(".pdf")
+        or not data.startswith(b"%PDF-")
+    ):
+        raise Review("invalid_pdf")
+    return data
+
+
+def extract(data):
+    try:
+        with pymupdf.open(stream=data, filetype="pdf") as pdf:
+            if pdf.needs_pass or pdf.page_count > 30:
+                raise Review("unsupported_pdf")
+            pages = []
+            size = 0
+            for page in pdf:
+                text = page.get_text().strip()
+                size += len(text)
+                if size > 60000:
+                    raise Review("text_too_long")
+                pages.append(text)
+    except (RuntimeError, ValueError, pymupdf.FileDataError):
+        raise Review("invalid_pdf") from None
+    if not any(pages):
+        raise Review("no_text")
+    return pages
