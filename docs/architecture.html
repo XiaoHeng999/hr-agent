@@ -28,13 +28,44 @@ code,pre{font:13px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-s
 footer{padding:18px 0 36px;border-top:1px solid #d6e0df;font-size:13px;color:#476069}#print{display:none}
 @media(max-width:880px){.flow,.grid{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";left:49%;top:100%}.node strong{display:inline;margin:0 10px}.node span{display:inline}.map{padding:16px}}
 @media print{body{background:white;font-size:12px;print-color-adjust:exact}header button,nav,#detail{display:none}#print{display:block}.flow{grid-template-columns:repeat(5,1fr)}.node{padding:6px}.node strong,.node span{display:block;margin:0;font-size:12px}.node:not(:last-child):after{display:none}.grid{grid-template-columns:repeat(3,1fr)}.panel,.map,article{break-inside:avoid}section{margin:14px 0}}
+
+
+
+#detail{scroll-margin-top:16px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0;color:#487269}
+.chain button{font-size:14px;padding:7px 10px}
+.chain button[aria-pressed=true]{background:#006956;color:white}
+.step{background:#f4f8f7;border-radius:12px;padding:18px;margin:14px 0;break-inside:avoid}
+.step h3{margin:0 0 12px;line-height:1.5;font-size:18px}
+.step dl{display:grid;grid-template-columns:6em 1fr;gap:9px 14px;margin:0}
+.step dt{color:#006956;font-weight:650}
+.step dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.step .warn{color:#905021}
+.step code{display:block;border-top:1px solid #d6e0df;margin-top:14px;padding-top:9px;color:#476069}
+.example{padding:12px 16px;background:#e4f3ef;border-radius:8px;overflow-wrap:anywhere}
+#detail .grid{margin-top:15px}
+#detail h2{margin:12px 0 0}
+#detail button{font-size:14px}
+@media(max-width:600px){.step dl{display:block}.step dt{margin-top:8px}.step,.panel{padding:14px}}
+@media print{
+@page{size:A4;margin:10mm}
+#print>div{break-before:page}
+#print h2{margin:0}
+#print .step{padding:9px 12px;margin:8px 0;font-size:11px;line-height:1.4}
+#print .step h3{font-size:14px;margin-bottom:5px}
+#print .step dl{display:grid;gap:3px 8px}
+#print .step code{margin-top:5px;padding-top:4px;font-size:10px}
+#print .example{padding:6px}
+#detail,.screen{display:none}
+main>section:nth-child(2){break-before:page}
+}
 </style>
 <header><b>VAUX　Talent OS</b><button onclick="window.print()">打印 / 保存 PDF</button></header>
 <main>
 <section>
 <small>系统架构　/　交互导览</small>
 <h1>一封投递邮件，如何进入招聘日报？</h1>
-<p>选择投递场景，查看每一步处理了什么、数据写到哪里，以及何时需要招聘人员介入。</p>
+<p>6 条流程 · 25 个节点。先选投递场景，再点下方模块查看节点间传递的数据、判断依据与异常出口。</p>
 <nav id="modes" aria-label="投递场景"></nav>
 <div class="map">
 <div class="band"><b>触发层 ↓</b> FastAPI 工作台 · 手动同步　 /　 APScheduler · 定时轮询　 /　 失败任务恢复</div>
@@ -43,6 +74,10 @@ footer{padding:18px 0 36px;border-top:1px solid #d6e0df;font-size:13px;color:#47
 <p id="route" aria-live="polite"></p>
 </div>
 <div class="panel" id="detail" aria-live="polite"></div>
+<div class="panel"><small>跨流程规则　/　故障恢复</small><h2>中断之后从哪里继续？</h2>
+<div class="grid"><div><b>① 业务问题 → 人工处理</b><p>岗位未知、附件不合规或身份冲突等 Review 异常进入 manual_review。重复调用模型无法补齐缺失的附件。</p></div>
+<div><b>② 意外错误 → 延时重试</b><p>单封邮件处理发生未预期异常时，依次等待 10、30、90 秒，恢复任务按到期时间领取。三次重试仍失败则转人工。模型字段修复有独立次数限制。</p></div>
+<div><b>③ 恢复位置 → 按进度判断</b><p>有解析检查点就读本地附件，有申请就进入分析或起草；若已处于发送中，重启后改为待核对，先查回执再决定是否重发。</p></div></div></div>
 <div id="print"></div>
 </section>
 <section><h2>为什么这样设计</h2>
@@ -62,6 +97,245 @@ footer{padding:18px 0 36px;border-top:1px solid #d6e0df;font-size:13px;color:#47
 <footer class="row">本页为交互式架构说明，所有场景均为示意，不会读取邮箱或发信。<a href="https://github.com/XiaoHeng999/hr-agent">查看 GitHub 源码 ↗</a></footer>
 </main>
 <script>
+const pipelines = [
+  [
+    [
+      "轮询与恢复",
+      "定时器或 POST /sync",
+      "常规服务每 120 秒发现新邮件。另一个任务每 5 秒只检查已登记的待处理记录。手动同步也使用同一把进程锁。",
+      "发现模式 discover=true 或恢复模式 false",
+      "把邮箱访问与失败恢复分开，短时间内恢复任务无需反复列出邮箱。",
+      "同步正在运行时返回 busy，手动请求收到 409。",
+      "workflows/scheduler.py"
+    ],
+    [
+      "限定收件范围",
+      "邮箱身份、GMAIL_LABEL 或模拟邮件目录",
+      "Gmail 先找标签 ID，再逐页取邮件 ID。离线模式按文件顺序读取 .eml 的 Message-ID。",
+      "mailbox 与 message_id 列表",
+      "只读取指定投递范围，防止误把私人邮件加入招聘库。",
+      "标签不存在时返回 label_missing，不扩大搜索范围；成功发现后清除工作台提示。",
+      "integrations/gmail.py"
+    ],
+    [
+      "登记与领取",
+      "邮箱、消息 ID、当前时间",
+      "以邮箱和消息 ID 为联合唯一键插入，冲突时跳过。选出 pending 及已到期的 retry_wait 记录。",
+      "InboundEmail.id，后续简称 mid",
+      "先记账再下载，重启后仍能知道哪些消息尚未完成。",
+      "同一封邮件反复同步不会重复登记；另一封相同简历的邮件仍需进入业务去重。",
+      "workflows/intake.py"
+    ],
+    [
+      "识别投递意图",
+      "原始 MIME 邮件、岗位代码表",
+      "要求 From 只有一个有效地址并规范化。读取主题开头的方括号代码，例如 [AI-ENG]，查询对应岗位。",
+      "sender、subject、job_id",
+      "显式岗位代码便于复查，避免模型猜错岗位或替换回信地址。",
+      "发件人无效或岗位未知时转人工，不继续自动匹配。",
+      "services/documents.py"
+    ],
+    [
+      "验证并保存附件",
+      "邮件各部分、附件上限，默认 10 MiB",
+      "限定单附件，检查大小、MIME、后缀和 PDF 或 DOCX 文件头。先写临时文件再替换目标文件。",
+      "attachments/{mid}.pdf 或 .docx，stage = parsing",
+      "附件检查点允许解析重试复用本地文件，避免重复下载或读到半写入文件。",
+      "缺件、多件、超限或格式冲突均转人工，不擅自选择一份。",
+      "workflows/intake.py"
+    ]
+  ],
+  [
+    [
+      "检查可复用结果",
+      "附件字节、规范化邮箱、模型和布局版本",
+      "计算 SHA-256，查询同一发件人、文件摘要、解析版本下的历史简历。",
+      "命中时直接移交已有 Resume；未命中时进入文本提取",
+      "相同文件跨岗投递可以复用解析结果，同时隔离不同身份或版本。",
+      "缓存命中仍需执行第 03 阶段的申请判断，不能直接判为重复投递。",
+      "services/deduplication.py"
+    ],
+    [
+      "提取可定位文本",
+      "PDF 或 DOCX 字节",
+      "PDF 按页提取文字，可选布局模式保留坐标、字号和行序。DOCX 读取正文、表格与页眉页脚，合为一个逻辑页。",
+      "pages，供字段提取和原文定位共用",
+      "同一份文本用于模型输入和后续核验，学历写在标题、侧栏或正文都可成为证据。",
+      "加密或超过 30 页的 PDF 不自动解析。扫描页转人工；启用 OCR 后在人工对照时最多识别 5 个无文本页。",
+      "services/documents.py"
+    ],
+    [
+      "生成结构化字段",
+      "分页文本、文件摘要、Profile 定义",
+      "真实模式请求模型提取身份、联系方式、教育、任职、项目、技能和链接。离线模式按摘要回放样本结果。未知指标可放入扩展章节。",
+      "Profile，含核心字段、sections 及属性来源",
+      "固定字段便于检索，扩展章节保留不同职业的单位和条件，例如 98.7% 与单卡。",
+      "JSON 或字段类型无效时进入有限重试，缺少电话可留空。",
+      "services/resume_parser.py"
+    ],
+    [
+      "对照原文与修复",
+      "Profile、pages、发件邮箱",
+      "定位引用并核验经历归属。可定位的字段组优先局部补提，补充指标另按片段核验。记录被删减或需复查的内容。",
+      "已核验档案、review_fields 和待归档来源",
+      "引文可回查，招聘人员可以区分原始表述和模型理解；存在引文仍不保证语义正确。",
+      "身份冲突或邮箱歧义直接中止。主解析循环最多两轮，仍无法通过则转人工。",
+      "services/resume_parser.py"
+    ]
+  ],
+  [
+    [
+      "保护新版本",
+      "mid、发件人、岗位 ID",
+      "检查同一邮箱和岗位下是否已有登记序号更大的邮件关联申请。",
+      "允许归档，或 newer_submission_exists",
+      "任务可能乱序完成。按登记顺序保护已归档的新申请，避免旧任务回写。",
+      "发现更新投递时要求人工核查。",
+      "services/deduplication.py"
+    ],
+    [
+      "建立身份和简历版本",
+      "规范化邮箱、姓名、电话、文件指纹、原文与来源",
+      "按邮箱查找候选人，缺失则创建。新增简历保存解析 JSON、原文、来源和未引用行。缓存命中时复用已有版本。",
+      "Candidate.id 与 Resume.id",
+      "把人的身份和每份简历分开，保留更新历史供核对。",
+      "姓名或双方已有的电话冲突时暂停合并，不能仅靠同名合并不同邮箱。",
+      "services/deduplication.py"
+    ],
+    [
+      "判定同岗与跨岗",
+      "候选人、目标岗位、简历版本和未关闭申请",
+      "没有对应开放申请时创建。已有同岗申请且文件摘要相同时标记 duplicate。跨岗保留独立申请。",
+      "Application.id、job_version，或重复记录",
+      "区分消息去重和业务去重，一人可被两个岗位分别跟进。",
+      "重复记录到此结束，不再匹配或起草，日报仍会计数。",
+      "services/deduplication.py"
+    ],
+    [
+      "更新申请与交接",
+      "同岗开放申请、新文件摘要、旧分析和草稿",
+      "文件变化时切换简历，清空旧分析，更新岗位版本，将待审或已批准的旧稿标记 superseded。关联邮件和申请。",
+      "非重复投递进入 analyzing，等待处理",
+      "防止用旧简历生成的判断和回信继续生效。",
+      "已有关联申请的任务从准备环节恢复，无需重新下载附件。",
+      "workflows/intake.py"
+    ]
+  ],
+  [
+    [
+      "绑定分析上下文",
+      "申请 ID、简历 ID、岗位和现有分析",
+      "读取申请当前关联的简历及岗位。只在处理的简历仍为当前版本且缺少分析时调用匹配服务。",
+      "岗位要求列表与本次简历内容",
+      "重试起草时可复用已保存的分析，避免同一申请重复付费。",
+      "旧任务不再为被替换的简历生成新草稿。",
+      "workflows/prepare.py"
+    ],
+    [
+      "逐条匹配要求",
+      "带唯一 ID 的岗位要求、分页原文",
+      "真实模式生成 Findings，离线模式按规则查找相关内容。核对返回数量与要求 ID 集合。",
+      "每项包含状态、候选引用、页码和待验证问题",
+      "逐项展示依据比单一总分更便于面试官追问。",
+      "遗漏、重复或额外的要求 ID 会导致 invalid_findings，避免错位展示。",
+      "services/job_matcher.py"
+    ],
+    [
+      "核验证据强度",
+      "模型引用、页码、原始简历、要求文本",
+      "核对页码范围、引文位置和相关性，对可支持的判断校准状态，保留问题。",
+      "items 列表，含 status、quote、page、question",
+      "没有提及某项技能不等于不具备这项技能，应交给面试验证。",
+      "未提及保留 not_mentioned，无法核实标为 unverified 并清空证据和页码。",
+      "services/job_matcher.py"
+    ],
+    [
+      "保存分析检查点",
+      "已核验的 items、岗位版本、简历 ID",
+      "保存 analysis_json，更新岗位版本及邮件阶段，提交后再请求起草。",
+      "stage = drafting，工作台可展示逐项证据",
+      "把匹配和写信拆成两个可恢复步骤，单次模型故障不会抹掉已有分析。",
+      "起草失败时保留分析，后续恢复从尚未完成的步骤继续。",
+      "workflows/prepare.py"
+    ]
+  ],
+  [
+    [
+      "生成个性化草稿",
+      "候选人姓名、岗位名、首条可用证据",
+      "模型生成主题与正文；离线模板使用姓名和岗位。保存前重新检查申请仍开放且简历未变化。收件人取自候选人档案。",
+      "EmailDraft，初始 pending；邮件处理完成 done",
+      "把文案生成和发送分开，done 只说明投递处理完成。",
+      "申请已关闭或切换简历时不写入过时草稿。",
+      "services/email_writer.py"
+    ],
+    [
+      "编辑与审批校验",
+      "草稿 ID、版本、内容摘要和发送模式",
+      "编辑创建新版本并作废旧稿。审批核对当前版本、申请状态、收件人、主题、正文及发送模式；真实发信另查测试白名单。",
+      "审批记录，草稿从 pending 转为 approved",
+      "让审批绑定到招聘人员实际看到的收件人和内容。",
+      "旧页面或内容变化返回 409；真实收件人不在白名单返回 403。",
+      "workflows/approval.py"
+    ],
+    [
+      "领取发送权与投递",
+      "已批准的草稿快照、发送配置",
+      "通过条件更新将 approved 改为 sending。模拟模式生成本地 .eml，真实模式调用 Gmail。",
+      "simulated 与本地文件名，或 sent 与服务商回执",
+      "只有成功领取的请求执行外部动作，防止重复点击导致二次发送。",
+      "发送异常进入 send_unknown，禁止直接按普通收件任务重试。",
+      "workflows/approval.py"
+    ],
+    [
+      "核对不确定结果",
+      "send_unknown、草稿版本、人工查到的回执",
+      "启动恢复时把遗留 sending 转成待核对。人工查发件箱，已发则记录回执，未发则取消旧稿，开放申请可生成待审新稿。",
+      "已核实的状态，或 cancelled 和待审新版本",
+      "网络超时可能发生在邮件已送达之后，自动重发有重复风险。",
+      "未能确认时保留待办。核对操作本身不会发送邮件。",
+      "workflows/approval.py"
+    ]
+  ],
+  [
+    [
+      "确定业务日期",
+      "定时时间或 POST /reports/daily、业务时区、可选日期",
+      "常规服务默认上海时间 18 点触发。用当地日期的两个相邻午夜换算 UTC 查询边界。",
+      "业务日期、时区和统计截止时刻",
+      "日报独立运行，尚未审批、未建档的记录也能进入相应队列。",
+      "未来日期不可生成；停机错过的日报可手动补报。",
+      "workflows/scheduler.py"
+    ],
+    [
+      "计算当天增量",
+      "候选人、申请、邮件及已发草稿的各自时间戳",
+      "分别统计新候选人、新申请、被标为重复的投递和真实发送。按岗位拆分新增申请。",
+      "new_candidates、new_applications、duplicates、sent",
+      "岗位投递量和独立人数回答不同问题；模拟发送不能算作真实触达。",
+      "同一人跨岗可以增加申请数，不重复增加人数。",
+      "services/daily_report.py"
+    ],
+    [
+      "汇总当前工作量",
+      "申请阶段、草稿状态、人工处理邮件、生成时刻",
+      "计算待审批、待人工处理、发送待核对和超时未回复。开放申请超过 24 小时且无真实或模拟回执时进入超时队列。",
+      "pending、manual_review、send_unknown、overdue 和岗位阶段分布",
+      "让招聘人员直接找到下一步工作。待办与当天新增采用不同统计口径。",
+      "历史日报重算时读取生成当下的队列，无法还原历史瞬间。",
+      "services/daily_report.py"
+    ],
+    [
+      "保存并查看快照",
+      "业务日期、时区、统计 JSON、生成时间",
+      "按日期和时区写入 DailyReport。相同键再次生成时更新原行，工作台支持查看快照及跳转当前队列。",
+      "已保存日报和实时待办入口",
+      "允许重算，避免一天生成多个冲突版本；整个统计过程无需模型调用。",
+      "已保存快照不会随每次审批自动变化，需更新快照查看新统计。",
+      "services/daily_report.py"
+    ]
+  ]
+]
 const data=[
 ['邮件接收','Gmail / 模拟邮箱','邮箱标识、邮件 ID、岗位代码及附件。','按邮箱和邮件 ID 注册投递，提取发件人及附件。专用标签缺失时停止发现新邮件，提示检查配置。','邮件状态与本地附件','workflows/intake.py'],
 ['简历解析','文档提取 · AI 校验','PDF、DOCX，或人工核对后的扫描文本。','提取姓名、邮箱、电话、学历、经历、技能与链接，保留扩展字段和来源。校验失败时可局部重试，仍不可靠时交给人工。','结构化档案和可追溯原文','services/resume_parser.py'],
@@ -80,11 +354,60 @@ const el=id=>document.getElementById(id)
 let mode=0
 function button(text,fn){const b=document.createElement('button');b.innerHTML=text;b.onclick=fn;return b}
 function panel(i){const [name,,input,action,output,file]=data[i];return '<article><small>0'+(i+1)+'　/　'+name+'</small><div class="grid"><div><b>输入</b><p>'+input+'</p></div><div><b>处理与异常</b><p>'+action+'</p></div><div><b>输出</b><p>'+output+'</p><code>backend/'+file+'</code></div></div></article>'}
-function show(i){nodes.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));el('detail').innerHTML=panel(i)}
-function scenario(i){mode=i;const [,focus,count,text]=cases[i];Array.from(el('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));nodes.forEach((b,j)=>{b.classList.toggle('skip',j>=count&&j<5);if(j<5)b.querySelector('span').textContent=j>=count?'本次暂停或跳过':data[j][1]});el('route').textContent=text;show(focus)}
-const nodes=data.slice(0,5).map(([name,sub],i)=>{const b=button('<small>0'+(i+1)+'</small><strong>'+name+'</strong><span>'+sub+'</span>',()=>show(i));b.className='node';el('steps').append(b);return b})
-nodes.push(el('daily'));el('daily').onclick=()=>show(5)
+const examples=[
+ 'Alex 的主题以 [AI-ENG] 开头。系统从主题找到岗位，从 From 取得联系地址，保存一份 PDF，并把邮件状态推进到解析。',
+ '第一页的教育信息和第二页的项目描述保留各自来源。若出现“单卡通过率 98.7%”，应一起核对数值和适用条件。',
+ 'Alex 发来三封邮件。第一次投 AI-ENG，第二次同岗同文件，第三次改投 BACKEND。最终是 1 人、2 条申请、1 次重复。',
+ '岗位要求 Python 自动化。原文提及用 Python 构建服务，可以展示原句，再追问候选人负责了哪些模块，不能由此推断其领导过团队。',
+ '招聘人员修改了草稿 v1 的正文，系统保存 v2。另一位操作人仍在旧页面审批 v1 时会被拒绝，需要重新查看 v2。',
+ '演示收件箱同步后有 6 封投递、3 人、4 条申请。模拟发出一封后刷新快照，待审批从 4 降到 3，真实发送仍为 0。'
+]
+function card(i,j){
+ const [title,input,process,output,reason,failure,source]=pipelines[i][j]
+ return `<article class="step"><h3>0${i+1}.${j+1}　${title}</h3><dl>
+ <dt>输入</dt><dd>${input}</dd>
+ <dt>处理逻辑</dt><dd>${process}</dd>
+ <dt>输出</dt><dd>${output}</dd>
+ <dt>设计原因</dt><dd>${reason}</dd>
+ <dt class="warn">分支与边界</dt><dd>${failure}</dd></dl>
+ <code>源码入口　backend/${source}</code></article>`
+}
+function example(i){return '<p class="example"><b>示例　</b>'+examples[i]+'</p>'}
+function show(i,j=0){
+ const group=pipelines[i]
+ nodes.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+ const detail=el('detail')
+ detail.innerHTML=panel(i)+`<div class="row"><h2>节点流程 · ${group.length} 步</h2>
+ <button id="expand" aria-expanded="false">展开本流程全部节点</button></div>
+ <div class="chain" id="chain" role="group" aria-label="节点导航"></div>
+ <div id="cards"></div>`+example(i)+'<div class="row screen" id="jump"></div>'
+ function render(index){
+  const all=index===-1
+  el('expand').textContent=all?'收起节点':'展开本流程全部节点'
+  el('expand').setAttribute('aria-expanded',all)
+  el('chain').querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',k===index))
+  el('cards').innerHTML=all?group.map((_,k)=>card(i,k)).join(''):card(i,index)
+ }
+ group.forEach(([title],k)=>{
+  if(k)el('chain').append('→')
+  el('chain').append(button((k+1)+' · '+title,()=>render(k)))
+ })
+ el('expand').onclick=()=>render(el('expand').getAttribute('aria-expanded')==='true'?0:-1)
+ for(const k of [i-1,i+1]){
+  if(!data[k])continue
+  el('jump').append(button(k<i?'← '+data[k][0]:data[k][0]+' →',()=>openGroup(k)))
+ }
+ render(j)
+}
+function openGroup(i){
+ show(i)
+ el('detail').scrollIntoView({block:'start'})
+}
+function scenario(i){mode=i;const [,focus,count,text]=cases[i];Array.from(el('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));nodes.forEach((b,j)=>{b.classList.toggle('skip',j>=count&&j<5);if(j<5)b.querySelector('span').textContent=j>=count?'本次暂停或跳过':data[j][1]});el('route').textContent=text;show(focus,[0,2,1,3][i])}
+const nodes=data.slice(0,5).map(([name,sub],i)=>{const b=button('<small>0'+(i+1)+'</small><strong>'+name+'</strong><span>'+sub+'</span>',()=>openGroup(i));b.className='node';el('steps').append(b);return b})
+nodes.push(el('daily'));el('daily').onclick=()=>openGroup(5)
 cases.forEach(([name],i)=>el('modes').append(button(name,()=>scenario(i))))
-el('print').innerHTML=data.map((_,i)=>panel(i)).join('');scenario(0)
+el('print').innerHTML=data.map(([title],i)=>'<div><h2>0'+(i+1)+'　'+title+'</h2>'+example(i)+pipelines[i].map((_,j)=>card(i,j)).join('')+'</div>').join('')
+scenario(0)
 </script>
 </html>
