@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.api import applications, directory, operations, reports, review
+from backend.api import applications, jobs, directory, operations, reports, review
 from backend.config import Settings
 from backend.database import create_database, initialize_database
 from backend.workflows.prepare import recover
@@ -50,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reports.router)
     app.include_router(directory.router)
     app.include_router(review.router)
+    app.include_router(jobs.router)
     app.mount(
         "/static",
         StaticFiles(directory=Path(__file__).parent / "static"),
@@ -80,7 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         if request.url.path.startswith(
-            ("/applications", "/reports", "/candidates", "/usage", "/intake")
+            ("/jobs", "/applications", "/reports", "/candidates", "/usage", "/intake")
         ):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

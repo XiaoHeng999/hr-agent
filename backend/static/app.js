@@ -129,3 +129,13 @@ if (review) {
     }
   };
 }
+
+const jobEditor = byId("job-editor");
+if (jobEditor) jobEditor.onsubmit = event => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(jobEditor));
+  data.previous_version = Number(data.previous_version);
+  const button = jobEditor.querySelector("button");
+  button.dataset.url = "/jobs";
+  submit(button, data);
+};

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>岗位要求</h1>
+<div class="columns">
+<section><h2>已发布版本</h2>
+{% for job in jobs %}
+<article>
+<b>{{job.title}}</b> <span class="tag">v{{job.version}}</span>
+<p>投递主题前缀 <code>[{{job.code}}]</code></p>
+<ol>{% for req in job.requirements_json %}<li>{{req.text}}</li>{% endfor %}</ol>
+</article>
+{% endfor %}
+</section>
+<section><h2>发布岗位</h2>
+<form id="job-editor">
+<label>基础代码<input name="code" required pattern="[A-Z][A-Z0-9\-]{0,31}" placeholder="DATA-ENG"></label>
+<label>岗位名称<input name="title" maxlength="100" required></label>
+<label>上一版编号（新岗位填 0）<input name="previous_version" type="number" min="0" max="9999" value="0" required></label>
+<label>岗位要求<textarea rows="9" name="description" maxlength="6000" required placeholder="每行填写一项可核实的能力要求"></textarea></label>
+<p>按换行、分号和中文句号拆分。更新时沿用基础代码，系统生成新的投递主题前缀。旧申请继续使用原版本。</p>
+<button>保存新版本</button>
+</form></section></div>
+{% endblock %}

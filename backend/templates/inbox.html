@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="line"><div><small>招聘管理　/　{{'模拟邮箱' if cfg.mail_source=='fixture' else 'Gmail'}} · {{'离线模型' if cfg.ai_provider=='fixture' else 'OpenAI'}}</small>
+<div class="line"><div><small>招聘管理　/　{{'模拟邮箱' if cfg.mail_source=='fixture' else 'Gmail'}} · {{'离线模型' if cfg.ai_provider=='fixture' else ('DeepSeek' if cfg.ai_provider=='deepseek' else 'OpenAI')}}</small>
 <h1>招聘收件箱</h1></div><button data-url="/sync">↻　同步邮件</button></div>
 {% if queue %}<a href="/applications">当前队列 · {{ {'pending':'待审批','overdue':'超时未回复','send_unknown':'发送待核对','manual_review':'人工处理'}[queue] }}　× 清除筛选</a>{% endif %}
 <div class="metrics inbox">
