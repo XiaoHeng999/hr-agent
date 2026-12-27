@@ -1,5 +1,7 @@
 # VAUX Talent OS
 
+[提交与验收入口](docs/08-submission.md) · [系统架构图](docs/01-architecture.md) · [技术选型与目录](docs/02-stack-and-layout.md)
+
 本机运行的招聘工作台。把投递邮件转换成可核对的候选人档案和岗位证据，人工审批后生成回复，并按业务时区保存招聘日报。默认使用虚构样本，无需账号或 API 密钥。
 
 ## 本地启动
