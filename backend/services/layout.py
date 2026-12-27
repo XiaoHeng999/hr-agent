@@ -64,6 +64,36 @@ def reading_order(lines, width, size):
     return original
 
 
+def table_order(lines, width, size, segments):
+    """Read a single ruled grid by rows, preserving native cells and source IDs."""
+    if not (3 <= len(segments) <= 100):
+        return None
+    horizontal = [s for s in segments if s.width > width * .45 and s.height <= 2]
+    vertical = [s for s in segments if s.height > size * 2 and s.width <= 2]
+    if len(horizontal) < 3 or len(vertical) < 2:
+        return None
+    left, right = max(s.x0 for s in horizontal), min(s.x1 for s in horizontal)
+    top, bottom = min(s.y0 for s in horizontal), max(s.y0 for s in horizontal)
+    if right - left < width * .45 or not any(
+        left + size < s.x0 < right - size and s.y0 <= top + 2 and s.y1 >= bottom - 2
+        for s in vertical
+    ):
+        return None
+    # Never reorder content outside this table's width.
+    cells = [l for l in lines if top <= (l.bbox[1]+l.bbox[3])/2 <= bottom]
+    if not cells or any(l.bbox[0] < left-2 or l.bbox[2] > right+2 for l in cells):
+        return None
+    boundaries = sorted({s.y0 for s in horizontal})
+    columns = sorted({s.x0 for s in vertical})
+    from bisect import bisect_right
+    def position(line):
+        x, y, _, end = line.bbox
+        return (bisect_right(boundaries, (y+end)/2), bisect_right(columns, x), y, x)
+    above = [l for l in lines if (l.bbox[1]+l.bbox[3])/2 < top]
+    below = [l for l in lines if (l.bbox[1]+l.bbox[3])/2 > bottom]
+    return [l.id for l in above + sorted(cells, key=position) + below]
+
+
 def from_pdf_page(page):
     import pymupdf
 
@@ -82,8 +112,11 @@ def from_pdf_page(page):
     number = page.number + 1
     lines = [Line(f"p{number}_l{i}", text, box, font, font/size, fonts, bold, block)
              for i, (text, box, font, fonts, bold, block) in enumerate(rows, 1)]
+    paths = page.get_cdrawings()
+    segments = [pymupdf.Rect(path["rect"]) for path in paths if "rect" in path]
+    order = table_order(lines, raw["width"], size, segments)
     return Page(number, raw["width"], raw["height"], lines,
-                reading_order(lines, raw["width"], size))
+                order or reading_order(lines, raw["width"], size))
 
 
 class LayoutText(list):
@@ -95,10 +128,19 @@ class LayoutText(list):
         for page in pages:
             lines = {line.id: line for line in page.lines}
             hints = []
+            previous = None
+            paragraph = 0
             for key in page.reading_order:
                 line = lines[key]
                 x, y, right, _ = line.bbox
-                hints.append(dict(block=line.block, x=round(x/page.width, 3),
+                same_row = previous and abs(previous.bbox[1] - y) < line.font_size * 0.4
+                adjacent = (previous and 0 < y - previous.bbox[1] < line.font_size * 1.8
+                            and abs(previous.bbox[0] - x) < line.font_size * 1.5
+                            and previous.block == line.block)
+                if not (same_row or adjacent):
+                    paragraph += 1
+                previous = line
+                hints.append(dict(block=line.block, group=paragraph, x=round(x/page.width, 3),
                                   y=round(y/page.height, 3), right=round(right/page.width, 3),
                                   size=round(line.relative_size, 2), bold=line.bold))
             self.hints.append(hints)

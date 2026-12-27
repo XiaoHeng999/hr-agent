@@ -68,3 +68,7 @@ headings as custom or unknown. In attributes copy label, value (as text),
 unit and condition from one actual row; reference that row's id. Preserve
 comparators and numeric precision. Never invent labels, authors, units or
 conditions. Return [] for attributes when there is no labeled fact.
+
+Group numbers indicate related rows or adjacent table cells. Use coordinates
+and text to distinguish date columns from independent sections. A continued
+record may span pages; preserve the page where its title first occurs.

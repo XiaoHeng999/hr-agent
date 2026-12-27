@@ -74,3 +74,21 @@ def test_scan_never_auto_files(tmp_path, monkeypatch):
             raise Review("ocr_low_quality")
         monkeypatch.setattr(ocr, "recognize", fail)
         assert "置信度不足" in c.get("/intake/1/review").text
+
+
+def test_ruled_pdf_table_restores_rows_after_full_width_heading():
+    import pymupdf
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=500, height=600)
+        page.insert_text((20, 35), "Education history and training")
+        for x in [20, 240, 470]:
+            page.draw_line((x, 60), (x, 180))
+        for y in [60, 100, 140, 180]:
+            page.draw_line((20, y), (470, y))
+        for x, values in [(35, ["College A","College B","College C"]),
+                          (270, ["Design","Math","Biology"])]:
+            for j, value in enumerate(values):
+                page.insert_text((x, 84+j*40), value)
+        result = documents.extract_layout(doc.tobytes())[0]
+        assert result.text().splitlines()[1:] == [
+            "College A","Design","College B","Math","College C","Biology"]
