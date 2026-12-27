@@ -12,6 +12,7 @@
 | 确定技术栈、项目目录、模块接口和环境配置 | [02 · 技术选型与目录结构](02-stack-and-layout.md) |
 | 按顺序开发，逐项勾选完成情况 | [03 · 三日开发任务清单](03-implementation-plan.md) |
 | 准备测试数据、核算成本、录制演示和提交仓库 | [04 · 验收、成本与交付](04-validation-and-delivery.md) |
+| 验证 Gmail、模型和审批回执 | [05 · 个人测试账号联调](05-integration-checks.md) |
 
 [开发清单](03-implementation-plan.md)中 A03、B07 保留未勾选，真实 Gmail 和 OpenAI 尚未验证。
 

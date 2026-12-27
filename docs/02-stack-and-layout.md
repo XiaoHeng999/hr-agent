@@ -39,6 +39,7 @@ hr-agent/
 │   ├── __init__.py
 │   ├── main.py                  # 应用入口、路由与调度器生命周期
 │   ├── demo.py                  # 临时离线演示
+│   ├── verify.py                # 测试授权、样本和只读回执核对
 │   ├── config.py                # 配置及安全默认值
 │   ├── database.py              # 会话、建表、索引、事务
 │   ├── models.py                # ORM 数据模型
@@ -88,7 +89,8 @@ hr-agent/
 │   ├── test_config.py
 │   ├── test_health.py
 │   ├── test_approval.py
-│   └── test_reports.py
+│   ├── test_reports.py
+│   └── test_verify.py
 ├── var/                         # 运行时生成，整体忽略，禁止提交
 │   ├── talent.db
 │   ├── attachments/
@@ -99,7 +101,8 @@ hr-agent/
 │   ├── 01-architecture.md
 │   ├── 02-stack-and-layout.md
 │   ├── 03-implementation-plan.md
-│   └── 04-validation-and-delivery.md
+│   ├── 04-validation-and-delivery.md
+│   └── 05-integration-checks.md
 ├── .env.example                 # 仅占位值
 ├── .gitignore
 ├── requirements.in              # 直接依赖及版本范围

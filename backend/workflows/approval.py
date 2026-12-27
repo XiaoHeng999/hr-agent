@@ -14,9 +14,15 @@ from backend.workflows.prepare import latest
 
 
 def fingerprint(draft):
+    return snapshot_digest(
+        draft.id, draft.version, draft.recipient, draft.subject, draft.body
+    )
+
+
+def snapshot_digest(draft_id, version, recipient, subject, body):
     return sha256(
         json.dumps(
-            [draft.id, draft.version, draft.recipient, draft.subject, draft.body],
+            [draft_id, version, recipient, subject, body],
             ensure_ascii=False,
         ).encode()
     ).hexdigest()

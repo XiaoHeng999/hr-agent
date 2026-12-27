@@ -42,6 +42,8 @@ curl -i http://127.0.0.1:8000/health
 
 ## 配置与安全
 
+真实联调请先阅读[个人测试账号联调](docs/05-integration-checks.md)。运行 `.venv/bin/python -m backend.verify status` 可在不联网的情况下检查输入是否齐全。
+
 - 默认使用 `fixture / fixture / dry_run`，审批仅写入本地模拟发件箱。
 - 配置项见 [.env.example](.env.example)。需要修改时可复制为 `.env`，同名环境变量优先。禁止提交密钥、OAuth 文件和运行数据。
 - `DATABASE_URL` 使用 SQLite 文件地址，相对路径从启动目录解析。每条数据库连接都开启外键检查。
@@ -54,7 +56,7 @@ curl -i http://127.0.0.1:8000/health
 .venv/bin/python -m pytest -q
 ```
 
-已验证 Python 3.12、FastAPI 0.168.5、SQLAlchemy 2.0.59、APScheduler 3.11.4、Jinja2 3.1.6、PyMuPDF 1.28.2 和 OpenAI SDK 2.54.0。45 项测试使用临时目录，隔离本地配置、凭据和数据库。覆盖启动、损坏数据库、外键、环境变量优先级、凭据及白名单校验。
+已验证 Python 3.12、FastAPI 0.168.5、SQLAlchemy 2.0.59、APScheduler 3.11.4、Jinja2 3.1.6、PyMuPDF 1.28.2 和 OpenAI SDK 2.54.0。49 项测试使用临时目录，隔离本地配置、凭据和数据库。覆盖启动、损坏数据库、外键、环境变量优先级、凭据及白名单校验。
 
 直接依赖列在 [requirements.in](requirements.in)，安装使用已锁定的 [requirements.txt](requirements.txt)。修改依赖时可用 `uv pip compile requirements.in --python .venv/bin/python --universal --output-file requirements.txt` 更新锁定文件。
 
