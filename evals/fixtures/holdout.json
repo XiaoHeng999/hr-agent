@@ -1,0 +1,6 @@
+[
+  {"id":"design","name":"江遥","email":"jiang@example.com","lines":["学业信息","海湾艺术学院 视觉传达设计（本科）","2020.09 – 2024.07 已毕业"],"records":[{"school":"海湾艺术学院","major":"视觉传达设计","level":"本科","status":"已毕业","start":"2020.09","end":"2024.07"}]},
+  {"id":"ongoing","name":"顾珂","email":"gu@example.com","lines":["目前就读于青岚学院经济学专业，","硕士在读，2025.09 入学，预计 2028.06 毕业。"],"records":[{"school":"青岚学院","major":"经济学","level":"硕士","status":"在读","start":"2025.09","end":"2028.06"}]},
+  {"id":"service","name":"陆晴","email":"lu@example.com","lines":["客户案例","为海湾艺术学院提供技术支持。","参与青岚学院的项目交付。"],"records":[]},
+  {"id":"mixed","name":"陶宇","email":"tao@example.com","lines":["教育信息","南溪学院 建筑学（本科）","2017.09 – 2022.06 已毕业","客户案例","为青岚学院提供设计咨询。"],"records":[{"school":"南溪学院","major":"建筑学","level":"本科","status":"已毕业","start":"2017.09","end":"2022.06"}]}
+]

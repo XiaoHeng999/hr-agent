@@ -14,6 +14,7 @@
 | 准备测试数据、核算成本、录制演示和提交仓库 | [04 · 验收、成本与交付](04-validation-and-delivery.md) |
 | 验证 Gmail、模型和审批回执 | [05 · 个人测试账号联调](05-integration-checks.md) |
 | 核对简历字段、人工建档与边界样本 | [06 · 简历质量](06-resume-quality.md) |
+| 规划通用简历解析、布局识别与多版式评测 | [07 · 通用简历解析开发清单](07-resume-parsing-plan.md) |
 
 [开发清单](03-implementation-plan.md)中 A03、B07 保留未勾选，真实 Gmail 和 OpenAI 尚未验证。
 

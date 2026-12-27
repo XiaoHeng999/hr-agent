@@ -1,0 +1,28 @@
+[
+  {
+    "id":"student","name":"林澄","email":"lin@example.com",
+    "records":[{"school":"星河大学","major":"机器人工程","level":"本科","status":"在读","start":"2023.09","end":"2027.06"}],
+    "lines":["星河大学 机器人工程（本科）","2023.09 – 2027.06 在读，预计毕业"],
+    "prose":["目前就读于星河大学机器人工程专业，","本科在读，2023.09 入学，预计 2027.06 毕业。"]
+  },
+  {
+    "id":"graduate","name":"周桐","email":"zhou@example.com",
+    "records":[{"school":"云岭大学","major":"统计学","level":"硕士","status":"已毕业","start":"2022.09","end":"2025.06"},{"school":"远山大学","major":"数学","level":"本科","status":"已毕业","start":"2018.09","end":"2022.06"}],
+    "lines":["云岭大学 统计学（硕士）","2022.09 – 2025.06 已毕业","远山大学 数学（本科）","2018.09 – 2022.06 已毕业"],
+    "prose":["2022.09 至 2025.06 在云岭大学攻读统计学硕士，已毕业。","2018.09 至 2022.06 在远山大学攻读数学本科，已毕业。"]
+  },
+  {
+    "id":"partner","name":"苏舟","email":"su@example.com","records":[],
+    "lines":["与星河大学机器人实验室合作开发平台。","为远山大学提供技术支持。"],
+    "prose":["我与星河大学机器人实验室合作开发平台，","也曾为远山大学提供技术支持。"]
+  },
+  {
+    "id":"attended","name":"叶杉","email":"ye@example.com",
+    "records":[{"school":"星河大学","major":null,"level":null,"status":null,"start":null,"end":null}],
+    "lines":["曾就读于星河大学。"]
+  },
+  {
+    "id":"served","name":"叶杉","email":"ye@example.com","records":[],
+    "lines":["曾为星河大学提供服务。"]
+  }
+]
