@@ -5,6 +5,7 @@ import pymupdf
 from email_validator import EmailNotValidError, validate_email
 
 from backend.schemas import Review
+from backend.services import word
 
 
 def envelope(raw):
@@ -28,7 +29,7 @@ def attachment(msg, limit):
         for p in msg.walk()
         if p.get_filename()
         or p.is_attachment()
-        or p.get_content_type() == "application/pdf"
+        or p.get_content_type() in ("application/pdf", word.MIME)
     ]
     if not parts:
         raise Review("missing_attachment")
@@ -38,6 +39,10 @@ def attachment(msg, limit):
     data = part.get_payload(decode=True) or b""
     if len(data) > limit:
         raise Review("attachment_too_large")
+    if part.get_content_type() == word.MIME:
+        if not (part.get_filename() or "").lower().endswith(".docx") or not data.startswith(b"PK\x03\x04"):
+            raise Review("invalid_docx")
+        return data
     if (
         part.get_content_type() != "application/pdf"
         or not (part.get_filename() or "").lower().endswith(".pdf")
@@ -48,6 +53,8 @@ def attachment(msg, limit):
 
 
 def extract(data):
+    if data.startswith(b"PK\x03\x04"):
+        return word.read(data)
     return _extract(data, layout=False)
 
 

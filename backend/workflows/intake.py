@@ -28,8 +28,12 @@ class Intake:
         self.folder = Path(engine.url.database).parent / "attachments"
         self.lock = Lock()
 
+    def checkpoint(self, mid):
+        word = self.folder / f"{mid}.docx"
+        return word if word.is_file() else self.folder / f"{mid}.pdf"
+
     def read_pages(self, data):
-        if self.layout_enabled:
+        if self.layout_enabled and data.startswith(b"%PDF-"):
             from backend.services.layout import LayoutText
             return LayoutText(documents.extract_layout(data))
         return documents.extract(data)
@@ -108,7 +112,7 @@ class Intake:
                 db.commit()
             if mail.application_id:
                 return prepare(self.engine, mid, self.model)
-            checkpoint = self.folder / f"{mid}.pdf"
+            checkpoint = self.checkpoint(mid)
             if mail.stage == "parsing" and checkpoint.exists():
                 data = checkpoint.read_bytes()
             else:
@@ -123,6 +127,7 @@ class Intake:
                     raise Review("unknown_job")
                 data = documents.attachment(msg, self.limit)
                 self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+                checkpoint = checkpoint.with_suffix(".pdf" if data.startswith(b"%PDF-") else ".docx")
                 temp = checkpoint.with_suffix(".tmp")
                 temp.write_bytes(data)
                 temp.replace(checkpoint)

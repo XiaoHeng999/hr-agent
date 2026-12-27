@@ -23,14 +23,14 @@ class Submission(Contract):
 def read_source(intake, mail):
     if not mail or not can_review(mail) or not mail.job_id:
         raise HTTPException(409, "当前投递不允许人工建档")
-    path = intake.folder / f"{mail.id}.pdf"
+    path = intake.checkpoint(mail.id)
     if not path.is_file() or path.stat().st_size > intake.limit:
         raise HTTPException(409, "材料不可用，请重新同步")
     data = path.read_bytes()
     try:
         pages = intake.read_pages(data)
     except Review as exc:
-        raise HTTPException(409, "无法提取完整原文，请提供可复制文本的 PDF") from exc
+        raise HTTPException(409, "无法提取完整原文，请提供可复制文本的 PDF 或 DOCX") from exc
     return pages, sha256(data).hexdigest()
 
 
@@ -63,7 +63,7 @@ def submit(request: Request, mid: int, data: Submission):
             ):
                 raise HTTPException(409, "同一份原件已有不同的人工记录，请核实")
             deduplication.archive(
-                db, mail, resume, data.profile, digest, f"{mid}.pdf", version, pages
+                db, mail, resume, data.profile, digest, intake.checkpoint(mid).name, version, pages
             )
             aid = mail.application_id
             db.add(
