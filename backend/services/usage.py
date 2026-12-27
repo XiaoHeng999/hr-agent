@@ -11,7 +11,14 @@ from backend.models import ModelCall
 
 
 def estimate(model, inputs, cached, outputs):
-    if model not in {"gpt-5.4-mini", "gpt-5.4-mini-2026-03-17"} or None in (
+    # Peak USD rates from https://api-docs.deepseek.com/quick_start/pricing
+    prices = {
+        "gpt-5.4-mini": (750, 75, 4500),
+        "gpt-5.4-mini-2026-03-17": (750, 75, 4500),
+        "deepseek-flash": (300, 6, 1200),
+        "deepseek-v4-pro": (1320, 44, 3960),
+    }
+    if model not in prices or None in (
         inputs,
         cached,
         outputs,
@@ -19,7 +26,8 @@ def estimate(model, inputs, cached, outputs):
         return None
     if not (0 <= cached <= inputs and outputs >= 0):
         return None
-    return (inputs - cached) * 750 + cached * 75 + outputs * 4500
+    miss, hit, generated = prices[model]
+    return (inputs - cached) * miss + cached * hit + outputs * generated
 
 
 def record(engine, service, model, elapsed_ms, success, usage):

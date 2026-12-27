@@ -10,7 +10,7 @@
 <section><h2>按服务汇总</h2>
 {% for row in rows %}
 <article class="usage">
-<div><b>{{{'parse':'简历解析','match':'岗位分析','reply':'草稿生成'}[row.service]}}</b><small>{{row.model}}</small></div>
+<div><b>{{{'parse':'简历解析','match':'岗位分析','reply':'草稿生成','repair':'字段补提'}[row.service]}}</b><small>{{row.model}}</small></div>
 <div><small>响应 / 请求</small>{{row.success}} / {{row.calls}}</div>
 <div><small>输入 / 输出 token</small>{{row.inputs if row.inputs!=none else '—'}} / {{row.outputs if row.outputs!=none else '—'}}</div>
 <div><small>平均耗时</small>{{row.ms|round|int}} ms</div>
@@ -18,5 +18,5 @@
 </article>
 {% else %}<p class="empty">该日没有应用内模型请求。离线样本、规则匹配和本地模板不会调用付费模型。</p>{% endfor %}
 </section>
-<small>仅统计工作流发出的请求，包含重试。按 GPT-5.4 mini 标准文本单价估算，缺少用量或未知定价的请求不计入金额。实际费用以服务商账单为准。</small>
+<small>仅统计工作流发出的请求，包含重试。GPT-5.4 mini 按标准文本单价、DeepSeek 按高峰文本单价估算，缺少用量或未知定价的请求不计入金额。实际费用以服务商账单为准。</small>
 {% endblock %}

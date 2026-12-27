@@ -6,6 +6,9 @@ from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 
+from sqlalchemy import select
+from backend.database import create_database, initialize_database
+from backend.models import ModelCall
 from backend.config import Settings
 from backend.integrations.openai_client import OpenAIModel, PROMPTS
 from backend.schemas import Review
@@ -47,7 +50,10 @@ def main():
     model = None
     if args.live:
         config = Settings(ai_provider="deepseek", mail_source="fixture", email_send_mode="dry_run")
-        model = OpenAIModel(config)
+        engine = create_database(f"sqlite:///{folder}/usage.db")
+        initialize_database(engine)
+        model = OpenAIModel(config, engine)
+        last = 0
     report = dict(education_v2=True, holdout=args.holdout, layout_enabled=args.layout, created=now.isoformat(), model=model.version if model else None,
                   prompt_sha256=sha256((PROMPTS / "parse.md").read_bytes()).hexdigest(), rows=[])
     try:
@@ -58,6 +64,15 @@ def main():
                        pdf_sha256=sha256(data).hexdigest())
             if model:
                 row.update(evaluate(model, person, data, args.layout))
+                with engine.connect() as db:
+                    calls = db.execute(select(ModelCall).where(ModelCall.id > last)
+                                       .order_by(ModelCall.id)).mappings().all()
+                if calls:
+                    last = calls[-1]["id"]
+                row["usage"] = [{k: x[k] for k in ("service", "input_tokens", "output_tokens",
+                                "cached_tokens", "cost_nano_usd", "elapsed_ms")} for x in calls]
+                row["attempts"] = row["calls"]
+                row["calls"] = len(calls)
                 print(key, row["status"], row.get("reason", ""), flush=True)
             report["rows"].append(row)
             (folder / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
@@ -66,6 +81,7 @@ def main():
     finally:
         if model:
             model.client.close()
+            engine.dispose()
     if model:
         save(folder, report)
 

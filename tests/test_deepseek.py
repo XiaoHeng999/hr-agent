@@ -60,3 +60,11 @@ def test_wrapped_evidence_and_partial_matches():
     assert not relevant_quote("设计具有失败重试机制的工作流", "有断点恢复能力")
     assert not relevant_quote("接入模型 API 并校验结构化输出", "异步抽取、校验和更新")
     assert supported_status("使用 Python 开发自动化服务", "Python 网关", "supported") == "partial"
+
+
+def test_deepseek_estimate():
+    from backend.services.usage import estimate
+
+    assert estimate("deepseek-flash", 100, 20, 15) == 80*300 + 20*6 + 15*1200
+    assert estimate("deepseek-v4-pro", 100, 0, 10) == 100*1320 + 10*3960
+    assert estimate("deepseek-flash", 10, None, 1) is None

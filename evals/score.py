@@ -68,6 +68,14 @@ def summarize(report):
         diff = "；".join(compare(r)) or "一致"
         lines.append(f"| [{r['case']}]({r['case']}.pdf) | {r['status']} | "
                      f"{r['calls']} | {r['elapsed_ms']} | {diff} |")
+    usage = [u for row in rows for u in row.get("usage", [])]
+    if usage:
+        cost = sum(u["cost_nano_usd"] or 0 for u in usage)
+        unknown = sum(u["cost_nano_usd"] is None for u in usage)
+        inputs = sum(u["input_tokens"] or 0 for u in usage)
+        outputs = sum(u["output_tokens"] or 0 for u in usage)
+        lines.extend(["", f"输入 {inputs} tokens，输出 {outputs} tokens。"
+                      f"按高峰单价估算 {cost/1e9:.6f} USD，未计价请求 {unknown} 次。"])
     return "\n".join(lines) + "\n"
 
 
