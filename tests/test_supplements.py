@@ -83,3 +83,23 @@ def test_extended_demo(tmp_path):
         assert "数据核验平台" in content and "极光实验室" in content
         assert 'href="#edu-1-23"' in content
         assert c.post("/sync").json()["registered"] == 0
+
+
+def test_skill_retry_preserves_identity_and_other_groups():
+    from backend.services.resume_parser import parse
+
+    profile, pages = sample()
+    pages[0] += "\n使用 Python"
+    profile.skills = ["Java"]
+
+    class Model:
+        def parse_resume(self, pages, digest):
+            return profile.model_dump_json()
+
+        def generate(self, task, data, schema):
+            assert task == "recheck" and set(schema.model_fields) == {"skills"}
+            return schema(skills=["Python"])
+
+    repaired = parse(Model(), pages, "", profile.email)
+    assert repaired.email == profile.email and repaired.skills == ["Python"]
+    assert repaired.sections == profile.sections
