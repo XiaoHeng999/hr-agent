@@ -48,6 +48,16 @@ def attachment(msg, limit):
 
 
 def extract(data):
+    return _extract(data, layout=False)
+
+
+def extract_layout(data):
+    return _extract(data, layout=True)
+
+
+def _extract(data, *, layout):
+    from backend.services.layout import from_pdf_page
+
     try:
         with pymupdf.open(stream=data, filetype="pdf") as pdf:
             if pdf.needs_pass or pdf.page_count > 30:
@@ -64,10 +74,10 @@ def extract(data):
                 size += len(text)
                 if size > 60000:
                     raise Review("text_too_long")
-                pages.append(text)
+                pages.append(from_pdf_page(page) if layout else text)
     except (RuntimeError, ValueError, pymupdf.FileDataError):
         raise Review("invalid_pdf") from None
-    if not any(pages):
+    if not size:
         raise Review("no_text")
     if image_only:
         raise Review("mixed_scan")

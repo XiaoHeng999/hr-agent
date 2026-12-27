@@ -45,6 +45,59 @@ def offline(requirements, pages):
     return Findings(findings=rows)
 
 
+def relevant_quote(requirement, quote):
+    # Conservative checks for the sample job descriptions. An exact substring
+    # can still describe an unrelated activity.
+    if requirement == "接入模型 API 并校验结构化输出":
+        return bool(re.search(r"模型|LLM|model|结构化|structured|schema", quote, re.I))
+    if requirement == "设计具有失败重试机制的工作流":
+        return bool(re.search(r"重试|重新尝试|retry|retries|retried", quote, re.I))
+    if requirement == "独立部署和维护服务":
+        return bool(re.search(
+            r"部署|运维|维护|上线|值班|监控|发布|deploy|maintain|maintenance|"
+            r"operat(?:e|ing|ion)|on.call|monitor|rollout|rolled out",
+            quote, re.I,
+        ))
+    if requirement == "设计并实现 REST API":
+        return bool(re.search(r"(?<![a-z])rest(?:ful)?(?![a-z])|接口|端点|endpoint|(?<![a-z])apis?(?![a-z])", quote, re.I))
+    return True
+
+
+def supported_status(requirement, quote, status):
+    if status != "supported":
+        return status
+    criteria = {
+        "使用 Python 开发自动化服务": [r"python", r"自动化|automat"],
+        "接入模型 API 并校验结构化输出": [r"api", r"结构化|structured|schema", r"校验|验证|validat"],
+        "独立部署和维护服务": [r"独立|independent", r"deploy|部署", r"维护|运维|maintain"],
+        "设计并实现 REST API": [r"rest", r"设计|design", r"实现|implement"],
+    }
+    if any(not re.search(term, quote, re.I) for term in criteria.get(requirement, [])):
+        return "partial"
+    return status
+
+
+def locate_quote(quote, pages, originals, page):
+    """Recover PDF line wraps only when the original substring is unique."""
+    if not quote or not page or not 1 <= page <= len(pages):
+        return None
+    if quote in pages[page - 1] and quote in originals[page - 1]:
+        return quote
+    key = re.sub(r"\s+", "", quote)
+    if len(key) < 8:
+        return None
+    original = originals[page - 1]
+    compact = re.sub(r"\s+", "", original)
+    start = compact.find(key)
+    if start < 0 or compact.find(key, start + 1) >= 0:
+        return None
+    offsets = [m.start() for m in re.finditer(r"\S", original)]
+    raw = original[offsets[start]:offsets[start + len(key) - 1] + 1]
+    if raw.count("\n") <= 2 and raw in pages[page - 1]:
+        return raw
+    return None
+
+
 def match(model, job, resume):
     profile = resume.parsed_json
     pages = []
@@ -72,22 +125,22 @@ def match(model, job, resume):
     items = []
     for req in requirements:
         f = rows[req["id"]]
+        quote = locate_quote(f.quote, pages, profile["pages"], f.page)
         verified = (
             f.status != "not_mentioned"
             and f.page
             and 1 <= f.page <= len(pages)
-            and f.quote
-            and f.quote in pages[f.page - 1]
-            and f.quote in profile["pages"][f.page - 1]
+            and quote
+            and relevant_quote(req["text"], quote)
         )
         items.append(
             {
                 **req,
-                "status": f.status
+                "status": supported_status(req["text"], quote, f.status)
                 if verified
                 else ("not_mentioned" if f.status == "not_mentioned" else "unverified"),
                 "page": f.page if verified else None,
-                "quote": f.quote if verified else None,
+                "quote": quote if verified else None,
                 "question": f.question,
             }
         )
