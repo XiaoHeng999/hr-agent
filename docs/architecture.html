@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAUX Talent OS · 招聘系统架构与投递流程</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#142f38;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+main,header{max-width:1220px;margin:auto;padding:0 4%}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-block:22px;border-bottom:1px solid #d6e0df}b{font-weight:650}header b{letter-spacing:1px}header b:before{content:"V";background:#006956;color:white;padding:4px 9px;border-radius:7px;margin-right:10px}
+a{color:#006956}button{cursor:pointer;color:inherit;font:inherit;border:1px solid #ccd9d6;background:white;border-radius:8px;padding:7px 14px}
+button:hover,button:focus-visible{border-color:#00826c;outline:2px solid #8ed7c5}h1{font-size:clamp(26px,4vw,43px);line-height:1.25;letter-spacing:-1px;margin:8px 0}p{margin:6px 0;color:#476069}
+small{color:#00735e;letter-spacing:1.3px;font-weight:650}section{margin:32px 0}h2{font-size:20px;margin:0 0 10px}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0 14px}nav button[aria-pressed=true]{background:#006956;color:white;border-color:#006956}
+.map{background:#102f3a;border-radius:16px;padding:24px;color:white}
+.band{display:flex;gap:12px;flex-wrap:wrap;align-items:center;color:#c5dadd;font-size:14px}
+.band b{color:#86e1c3;letter-spacing:1px}.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:24px;margin:21px 0}
+.node{position:relative;padding:14px;text-align:left;line-height:1.5;background:#234550;border:1px solid #44616a}
+.node strong,.node span{display:block}.node strong{font-size:17px;margin:9px 0}.node span{font-size:13px;color:#d2e1e5}
+.node small{color:#9be7d0}.node:not(:last-child):after{content:"→";position:absolute;right:-22px;top:40%;color:#87cbbd}
+.node[aria-pressed=true]{background:#d0f5e6;color:#063d36}.node[aria-pressed=true] :is(small,span){color:#205849}
+.node.skip{background:#173640;border-style:dashed;color:#b3c3c8}.node.skip span{color:#a9bec4}
+.base{border-top:1px solid #41616b;padding-top:15px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.base button{background:#234550;color:#adf0dc}.base button[aria-pressed=true]{background:#d0f5e6;color:#063d36}
+#route{margin:18px 0 0;color:white;border-left:3px solid #77dfbd;padding-left:13px}
+.panel{background:white;border:1px solid #d9e3e0;border-radius:14px;padding:22px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.grid>div{min-width:0}
+code,pre{font:13px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#e9f1ee;padding:16px;border-radius:8px}
+footer{padding:18px 0 36px;border-top:1px solid #d6e0df;font-size:13px;color:#476069}#print{display:none}
+@media(max-width:880px){.flow,.grid{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";left:49%;top:100%}.node strong{display:inline;margin:0 10px}.node span{display:inline}.map{padding:16px}}
+@media print{body{background:white;font-size:12px;print-color-adjust:exact}header button,nav,#detail{display:none}#print{display:block}.flow{grid-template-columns:repeat(5,1fr)}.node{padding:6px}.node strong,.node span{display:block;margin:0;font-size:12px}.node:not(:last-child):after{display:none}.grid{grid-template-columns:repeat(3,1fr)}.panel,.map,article{break-inside:avoid}section{margin:14px 0}}
+</style>
+<header><b>VAUX　Talent OS</b><button onclick="window.print()">打印 / 保存 PDF</button></header>
+<main>
+<section>
+<small>系统架构　/　交互导览</small>
+<h1>一封投递邮件，如何进入招聘日报？</h1>
+<p>选择投递场景，查看每一步处理了什么、数据写到哪里，以及何时需要招聘人员介入。</p>
+<nav id="modes" aria-label="投递场景"></nav>
+<div class="map">
+<div class="band"><b>触发层 ↓</b> FastAPI 工作台 · 手动同步　 /　 APScheduler · 定时轮询　 /　 失败任务恢复</div>
+<div class="flow" id="steps"></div>
+<div class="base"><div class="band"><b>数据层 ↕</b> SQLite · 邮件、候选人、申请、审批与回执　 /　 本地附件目录</div><button id="daily">↗　06　每日招聘简报</button></div>
+<p id="route" aria-live="polite"></p>
+</div>
+<div class="panel" id="detail" aria-live="polite"></div>
+<div id="print"></div>
+</section>
+<section><h2>为什么这样设计</h2>
+<div class="grid">
+<div><b>候选人和申请分开保存</b><p>同一人投递两个岗位，只维护一份身份档案。每条申请分别关联岗位版本、简历和招聘进度。</p></div>
+<div><b>模型提供证据，程序控制权限</b><p>DeepSeek 负责提取、匹配和起草。服务端核对来源、收件人、版本及审批摘要。模型无法直接调用发送接口。</p></div>
+<div><b>单进程运行，状态可追溯</b><p>调度和手动操作共用业务服务。SQLite 适合本机演示。多实例部署前需拆分调度、共享数据库及附件存储。</p></div>
+</div></section>
+<section class="panel"><small>本地复现　/　Python 3.12</small><h2>从六封模拟投递开始</h2>
+<p>在源码根目录执行以下命令，打开<a href="http://127.0.0.1:18252/applications">本地收件箱</a>，点击「同步邮件」。</p>
+<pre>python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m backend.demo --extended --port 18252</pre>
+<p>应得到 3 名候选人、4 条申请、1 次重复和 1 封待人工处理。打开周宁的申请核对证据，审批一封草稿后更新日报，待审批从 4 降至 3。</p>
+<p>离线演示回放固定结果，邮件只写入本地。真实 DeepSeek 已用虚构简历联测。Gmail 已验证自寄样本，正式轮询需配置专用标签，真实发信尚未验收。</p>
+</section>
+<footer class="row">本页为交互式架构说明，所有场景均为示意，不会读取邮箱或发信。<a href="https://github.com/XiaoHeng999/hr-agent">查看 GitHub 源码 ↗</a></footer>
+</main>
+<script>
+const data=[
+['邮件接收','Gmail / 模拟邮箱','邮箱标识、邮件 ID、岗位代码及附件。','按邮箱和邮件 ID 注册投递，提取发件人及附件。专用标签缺失时停止发现新邮件，提示检查配置。','邮件状态与本地附件','workflows/intake.py'],
+['简历解析','文档提取 · AI 校验','PDF、DOCX，或人工核对后的扫描文本。','提取姓名、邮箱、电话、学历、经历、技能与链接，保留扩展字段和来源。校验失败时可局部重试，仍不可靠时交给人工。','结构化档案和可追溯原文','services/resume_parser.py'],
+['档案与去重','候选人 · 岗位申请','发件人、文件指纹、解析版本和目标岗位。','同岗相同简历识别为重复；跨岗分别跟进。姓名或电话冲突时暂停自动合并，避免覆盖旧档案。','候选人、简历版本与申请','services/deduplication.py'],
+['岗位分析','证据 · 待验证问题','当前申请的简历和对应岗位要求。','逐项生成匹配状态、证据摘录及待验证问题。程序核对页码、原文和关联性，无法核实的证据不作确认。','按岗位版本保存的分析','services/job_matcher.py'],
+['回复审批','起草 · 人工确认','候选人姓名、岗位、已核对的经历。','起草后等待人工审批。编辑产生新版本，旧审批失效。发送状态未知时先核对回执，避免重复发送。','模拟发件文件或 Gmail 回执','workflows/approval.py'],
+['每日招聘简报','独立定时任务','按业务时区读取数据库，不依赖单次发信成功。','常规服务默认上海时间 18 点生成。统计当天新增人数、申请和重复数，按生成时状态汇总待办与岗位阶段。','按日期和时区保存的快照','services/daily_report.py']
+]
+const cases=[
+['首次投递',0,5,'首次投递 → 建立档案和申请 → 生成有证据的岗位分析 → 等待审批。日报独立读取各阶段状态。'],
+['同岗重复',2,3,'同一人再次投递相同简历 → 可复用已校验结果 → 记录重复，不新建申请或草稿。日报累计重复数。'],
+['扫描件待核对',1,2,'无可提取文本 → 暂停自动建档 → 人工对照原页，可选本地 OCR。确认后继续处理，未处理时计入待办。'],
+['发送结果未知',4,5,'审批后未获得确定回执 → 标记待核对 → 人工检查发件箱。确认未发送后再创建新版本并审批。']
+]
+const el=id=>document.getElementById(id)
+let mode=0
+function button(text,fn){const b=document.createElement('button');b.innerHTML=text;b.onclick=fn;return b}
+function panel(i){const [name,,input,action,output,file]=data[i];return '<article><small>0'+(i+1)+'　/　'+name+'</small><div class="grid"><div><b>输入</b><p>'+input+'</p></div><div><b>处理与异常</b><p>'+action+'</p></div><div><b>输出</b><p>'+output+'</p><code>backend/'+file+'</code></div></div></article>'}
+function show(i){nodes.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));el('detail').innerHTML=panel(i)}
+function scenario(i){mode=i;const [,focus,count,text]=cases[i];Array.from(el('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));nodes.forEach((b,j)=>{b.classList.toggle('skip',j>=count&&j<5);if(j<5)b.querySelector('span').textContent=j>=count?'本次暂停或跳过':data[j][1]});el('route').textContent=text;show(focus)}
+const nodes=data.slice(0,5).map(([name,sub],i)=>{const b=button('<small>0'+(i+1)+'</small><strong>'+name+'</strong><span>'+sub+'</span>',()=>show(i));b.className='node';el('steps').append(b);return b})
+nodes.push(el('daily'));el('daily').onclick=()=>show(5)
+cases.forEach(([name],i)=>el('modes').append(button(name,()=>scenario(i))))
+el('print').innerHTML=data.map((_,i)=>panel(i)).join('');scenario(0)
+</script>
+</html>
