@@ -2,7 +2,9 @@
 
 from hashlib import sha256
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
+import pymupdf
+from backend.services.ocr import raster
 from sqlalchemy.orm import Session
 
 from backend.api.applications import can_review, views
@@ -28,10 +30,31 @@ def read_source(intake, mail):
         raise HTTPException(409, "材料不可用，请重新同步")
     data = path.read_bytes()
     try:
-        pages = intake.read_pages(data)
+        pages = intake.read_pages(data, manual=True)
     except Review as exc:
+        if str(exc).startswith("ocr_"):
+            raise HTTPException(409, views.env.globals["reasons"][str(exc)]) from exc
         raise HTTPException(409, "无法提取完整原文，请提供可复制文本的 PDF 或 DOCX") from exc
     return pages, sha256(data).hexdigest()
+
+
+@router.get("/intake/{mid}/preview/{number}")
+def preview(request: Request, mid: int, number: int):
+    intake = request.app.state.intake
+    with Session(intake.engine) as db:
+        mail = db.get(InboundEmail, mid)
+        if not mail or not can_review(mail):
+            raise HTTPException(404)
+        path = intake.checkpoint(mid)
+        if path.suffix != ".pdf" or not path.is_file() or path.stat().st_size > intake.limit:
+            raise HTTPException(404)
+        try:
+            with pymupdf.open(path) as doc:
+                if doc.needs_pass or not 1 <= number <= len(doc) <= 30:
+                    raise HTTPException(404)
+                return Response(raster(doc[number-1], 120), media_type="image/png")
+        except (RuntimeError, ValueError, Review, pymupdf.FileDataError):
+            raise HTTPException(409, "该页无法预览") from None
 
 
 @router.get("/intake/{mid}/review")
@@ -39,9 +62,14 @@ def form(request: Request, mid: int):
     intake = request.app.state.intake
     with intake.lock, Session(intake.engine) as db:
         mail = db.get(InboundEmail, mid)
-        pages, digest = read_source(intake, mail)
+        try:
+            pages, digest = read_source(intake, mail)
+        except HTTPException as exc:
+            if not mail or mail.error_code != "ocr_review":
+                raise
+            return views.TemplateResponse(request, "scan.html", {"mail": mail, "reason": exc.detail})
         return views.TemplateResponse(
-            request, "review.html", {"pages": pages, "digest": digest, "mail": mail}
+            request, "review.html", {"pages": pages, "digest": digest, "mail": mail, "pdf": intake.checkpoint(mid).suffix == ".pdf"}
         )
 
 

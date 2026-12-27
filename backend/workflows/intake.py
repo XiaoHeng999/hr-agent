@@ -19,7 +19,8 @@ def now():
 
 
 class Intake:
-    def __init__(self, engine, source, model, limit, *, layout_enabled=False):
+    def __init__(self, engine, source, model, limit, *, layout_enabled=False, ocr_enabled=False):
+        self.ocr_enabled = ocr_enabled
         self.layout_enabled = layout_enabled
         self.engine = engine
         self.source = source
@@ -32,7 +33,18 @@ class Intake:
         word = self.folder / f"{mid}.docx"
         return word if word.is_file() else self.folder / f"{mid}.pdf"
 
-    def read_pages(self, data):
+    def read_pages(self, data, *, manual=False):
+        try:
+            return self._read_text(data)
+        except Review as exc:
+            if not (self.ocr_enabled and data.startswith(b"%PDF-")
+                    and str(exc) in {"no_text", "mixed_scan"}):
+                raise
+            if not manual:
+                raise Review("ocr_review") from None
+            return documents.scanned_pages(data)
+
+    def _read_text(self, data):
         if self.layout_enabled and data.startswith(b"%PDF-"):
             from backend.services.layout import LayoutText
             return LayoutText(documents.extract_layout(data))

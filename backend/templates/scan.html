@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="/applications">返回收件箱</a>
+<section><h2>扫描件需人工核对</h2><p>{{reason}}</p>
+<p>已暂停建档。请核对第一页并联系投递人补充清晰原件。</p>
+<img width="100%" src="/intake/{{mail.id}}/preview/1" alt="扫描件第一页"></section>
+{% endblock %}

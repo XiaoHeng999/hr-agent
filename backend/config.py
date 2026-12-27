@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     )
 
     layout_enabled: bool = False
+    ocr_enabled: bool = False
     fixture_dir: Path | None = None
     mail_source: Literal["fixture", "gmail"] = "fixture"
     ai_provider: Literal["fixture", "openai", "deepseek"] = "fixture"

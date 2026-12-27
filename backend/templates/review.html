@@ -4,7 +4,7 @@
 <h1>对照简历建档</h1>
 <small>请逐项抄录原文，缺失项留空。保存后进入岗位分析与草稿流程，仍需人工审批。{% if cfg.ai_provider!='fixture' %}继续操作会将分析材料提交至 {{cfg.ai_provider}}。{% endif %}</small>
 <div class="columns review">
-<section><h2>材料原文</h2>{% for page in pages %}<article><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
+<section><h2>材料原文</h2>{% for page in pages %}<article><small>第 {{loop.index}} 页</small>{% if pdf %}<details><summary>对照 PDF 页面</summary><img loading="lazy" width="100%" alt="第 {{loop.index}} 页" src="/intake/{{mail.id}}/preview/{{loop.index}}"></details>{% endif %}<pre>{{page}}</pre></article>{% endfor %}</section>
 <section><form id="review" data-digest="{{digest}}" autocomplete="off">
 <h2>个人资料</h2>
 <label>姓名<input name="name" required maxlength="100"></label>

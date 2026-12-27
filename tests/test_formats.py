@@ -42,3 +42,35 @@ def test_docx_inbox_and_tables(tmp_path):
 def test_docx_unsafe_xml():
     with pytest.raises(Review, match="invalid_docx"):
         documents.extract(docx("<!DOCTYPE doc><doc/>"))
+
+
+def scan():
+    import pymupdf
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((60, 95), "Alex Chen", fontsize=29)
+        page.insert_text((60, 155), "alex@example.com", fontsize=22)
+        image = page.get_pixmap(dpi=160).tobytes("png")
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            page.insert_image(page.rect, stream=image)
+            return doc.tobytes()
+
+
+def test_scan_never_auto_files(tmp_path, monkeypatch):
+    from backend.services import ocr
+    msg = EmailMessage()
+    msg["From"] = "alex@example.com"
+    msg["Subject"] = "[AI-ENG] Test"
+    msg.add_attachment(scan(), maintype="application", subtype="pdf", filename="resume.pdf")
+    (tmp_path / "scan.eml").write_bytes(msg.as_bytes())
+    with TestClient(create_app(Settings(fixture_dir=tmp_path, ocr_enabled=True))) as c:
+        assert c.post("/sync").json()["manual_review"] == 1
+        assert c.get("/intake/1/preview/1").content.startswith(b"\x89PNG")
+        assert c.get("/intake/1/preview/2").status_code == 404
+        monkeypatch.setattr(ocr, "recognize", lambda page: "Alex Chen\nalex@example.com")
+        assert "Alex Chen" in c.get("/intake/1/review").text
+        def fail(page):
+            raise Review("ocr_low_quality")
+        monkeypatch.setattr(ocr, "recognize", fail)
+        assert "置信度不足" in c.get("/intake/1/review").text

@@ -62,7 +62,11 @@ def extract_layout(data):
     return _extract(data, layout=True)
 
 
-def _extract(data, *, layout):
+def scanned_pages(data):
+    return _extract(data, layout=False, ocr=True)
+
+
+def _extract(data, *, layout, ocr=False):
     from backend.services.layout import from_pdf_page
 
     try:
@@ -71,10 +75,17 @@ def _extract(data, *, layout):
                 raise Review("unsupported_pdf")
             pages = []
             image_only = False
+            scans = 0
             size = 0
             for page in pdf:
                 text = page.get_text().strip()
-                if not text and page.get_images():
+                if not text and ocr:
+                    from backend.services.ocr import recognize
+                    scans += 1
+                    if scans > 5:
+                        raise Review("ocr_page_limit")
+                    text = recognize(page)
+                elif not text and page.get_images():
                     image_only = True
                 if "�" in text or "\x00" in text:
                     raise Review("unreadable_text")

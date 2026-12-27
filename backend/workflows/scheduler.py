@@ -19,7 +19,7 @@ def setup(engine, config):
     else:
         model = LocalModel()
     intake = Intake(engine, source, model, config.max_attachment_mb * 1024**2,
-                    layout_enabled=config.layout_enabled)
+                    layout_enabled=config.layout_enabled, ocr_enabled=config.ocr_enabled)
     scheduler = BackgroundScheduler(timezone="UTC")
     scheduler.add_job(intake.sync, "interval", seconds=config.poll_seconds, id="poll")
     scheduler.add_job(intake.sync, "interval", seconds=5, args=[False], id="recover")
