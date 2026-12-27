@@ -56,3 +56,20 @@ def test_delivery(tmp_path, monkeypatch):
             assert metrics["duplicates"] == 1
             assert metrics["pending"] == metrics["sent"] == 0
             assert db.query(ModelCall).count() == 0
+
+
+def test_poll_error_visible_until_discovery_recovers(monkeypatch):
+    from unittest.mock import Mock
+
+    with TestClient(create_app()) as client:
+        intake = client.app.state.intake
+        listing = Mock(side_effect=[RuntimeError("label_missing"), ValueError("private"), []])
+        monkeypatch.setattr(intake.source, "list_messages", listing)
+        assert intake.sync()["error"] == "label_missing"
+        intake.sync(False)
+        assert "VAUX-Applications" in client.get("/applications").text
+        failed = client.post("/sync")
+        assert failed.status_code == 503 and "private" not in failed.text
+        assert "上次同步失败" in client.get("/applications").text
+        assert client.post("/sync").status_code == 200
+        assert "上次同步失败" not in client.get("/applications").text

@@ -2,6 +2,16 @@
 {% block content %}
 <div class="line"><div><small>招聘管理　/　{{'模拟邮箱' if cfg.mail_source=='fixture' else 'Gmail'}} · {{'离线模型' if cfg.ai_provider=='fixture' else ('DeepSeek' if cfg.ai_provider=='deepseek' else 'OpenAI')}}</small>
 <h1>招聘收件箱</h1></div><button data-url="/sync">↻　同步邮件</button></div>
+{% set problem = request.app.state.intake.discovery_error %}
+{% if problem %}
+<section role="alert">
+{% if problem == 'label_missing' %}
+上次同步失败。请在 Gmail 创建标签「{{ cfg.gmail_label }}」，给测试邮件添加该标签，再点击同步邮件。
+{% else %}
+上次同步失败。请检查邮箱授权和网络，再点击同步邮件。
+{% endif %}
+</section>
+{% endif %}
 {% if queue %}<a href="/applications">当前队列 · {{ {'pending':'待审批','overdue':'超时未回复','send_unknown':'发送待核对','manual_review':'人工处理'}[queue] }}　× 清除筛选</a>{% endif %}
 <div class="metrics inbox">
 {% for url,label,number,icon in [('/applications','全部投递',all_count,'M3 5h18v14H3z M3 6l9 7 9-7'),('/applications?queue=pending','待审批草稿',pending,'M13 4H5v16h14v-8 M9 15l1-4 9-9 3 3-9 9z'),('/applications?queue=manual_review','需人工处理',manual,'M12 3L2 20h20z M12 9v4 M12 16v1')] %}

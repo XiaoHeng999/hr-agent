@@ -28,6 +28,7 @@ class Intake:
         self.limit = limit
         self.folder = Path(engine.url.database).parent / "attachments"
         self.lock = Lock()
+        self.discovery_error = None
 
     def checkpoint(self, mid):
         word = self.folder / f"{mid}.docx"
@@ -74,8 +75,12 @@ class Intake:
                                     index_elements=["mailbox", "message_id"]
                                 )
                             ).rowcount
-            except Exception:  # noqa: BLE001 - isolate provider failures without logging personal data
-                return {"error": "source_unavailable"}
+                    self.discovery_error = None
+            except Exception as exc:  # Never expose provider exceptions or mailbox content.
+                code = "label_missing" if isinstance(exc, RuntimeError) and exc.args == ("label_missing",) else "source_unavailable"
+                if discover:
+                    self.discovery_error = code
+                return {"error": code}
             with Session(self.engine) as db:
                 ids = db.scalars(
                     select(InboundEmail.id)
