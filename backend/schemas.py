@@ -63,7 +63,26 @@ class Evidence(Contract):
     quote: Text
 
 
-class Profile(Contract):
+class Attribute(Contract):
+    label: Text
+    value: Text
+    unit: Text | None
+    condition: Text | None
+    source_id: Text
+
+
+class Supplement(Contract):
+    category: Literal["research", "publication", "award", "certificate", "custom", "unknown"]
+    title: Text
+    source_id: Text
+    attributes: list[Attribute] = Field(max_length=30)
+
+
+class Supplements(Contract):
+    sections: list[Supplement] = Field(default_factory=list, max_length=60)
+
+
+class Profile(Supplements):
     name: Text | None
     email: EmailStr | None
     phone: Annotated[str, Field(pattern=r"^\+?[0-9() .-]{6,30}$")] | None
@@ -77,6 +96,8 @@ class Profile(Contract):
     @model_serializer(mode="wrap")
     def legacy_shape(self, handler):
         data = handler(self)
+        if not self.sections:
+            data.pop("sections", None)
         if not self.projects:
             data.pop("projects", None)
         return data

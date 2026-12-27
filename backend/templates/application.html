@@ -41,6 +41,16 @@
 </article>
 {% endfor %}
 {% endfor %}
+{% for section in profile.get('sections',[]) %}
+{% set key='sections.'~loop.index0 %}
+<article>
+<span class="tag">{{ {'research':'科研','publication':'论文','certificate':'证书','award':'奖项','custom':'补充经历','unknown':'待核实'}[section.category] }}</span>
+<b>{{section.title}}</b> {{activity_ref(key)}}
+{% for attr in section.attributes %}
+<p>{{attr.label}}　{{attr.value}}{{attr.unit or ''}} {% if attr.condition %} · {{attr.condition}}{% endif %} {{activity_ref(key~'.attributes.'~loop.index0)}}</p>
+{% endfor %}
+</article>
+{% endfor %}
 {% if profile.skills %}<h3>技能</h3>{% endif %}
 {% for s in profile.skills %}<span class="tag">{{s}} {{source('skills.'~loop.index0)}}</span> {% endfor %}
 {% for link in profile.links %}<small>{{link}} {{source('links.'~loop.index0)}}</small>{% endfor %}

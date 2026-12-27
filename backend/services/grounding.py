@@ -314,7 +314,10 @@ def sources(profile, pages, sender, *, normalize_activities=False):
         result[f"experience.{i}.line"] = locations[0]
     from backend.services.activities import bind
 
+    from backend.services.supplements import validate_sections
+
     bind(profile, pages, result, normalize=normalize_activities)
+    validate_sections(profile, pages, result, normalize=normalize_activities)
     skills = [clean(s).casefold() for s in profile.skills]
     if len(set(skills)) != len(skills) or len(skills) > 150:
         raise Review("unverified_skill")

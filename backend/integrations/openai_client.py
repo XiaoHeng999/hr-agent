@@ -18,14 +18,14 @@ class OpenAIModel:
         self.deepseek = config.ai_provider == "deepseek"
         if self.deepseek:
             self.model = config.deepseek_model
-            self.version = "deepseek-v4:" + self.model
+            self.version = "deepseek-v5:" + self.model
             self.client = OpenAI(
                 api_key=config.deepseek_api_key.get_secret_value(),
                 base_url="https://api.deepseek.com", timeout=60, max_retries=0,
             )
             return
         self.model = config.openai_model
-        self.version = "openai-v5:" + self.model
+        self.version = "openai-v6:" + self.model
         self.client = OpenAI(
             api_key=config.openai_api_key.get_secret_value(), timeout=40, max_retries=0
         )

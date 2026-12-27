@@ -60,3 +60,11 @@ When a sentence wraps onto the next PDF line, include its continuation in
 the same activity, including any technology names on that continuation.
 Prefer complete original sentences and preserve a line break as a newline.
 Do not infer a technology just because it appears in the general skills list.
+
+Use sections for research, publications, awards, certifications and any
+additional or unfamiliar content. Do not duplicate the core fields. Each
+item must have a verbatim title and its exact row id. Preserve unfamiliar
+headings as custom or unknown. In attributes copy label, value (as text),
+unit and condition from one actual row; reference that row's id. Preserve
+comparators and numeric precision. Never invent labels, authors, units or
+conditions. Return [] for attributes when there is no labeled fact.
