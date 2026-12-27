@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, model_serializer
 
 Text = Annotated[str, Field(min_length=1, max_length=1000)]
 
@@ -14,16 +14,47 @@ class Contract(BaseModel):
 
 
 class Education(Contract):
+    major: Text | None = None
+    level: Text | None = None
+    status: Text | None = None
+    start: Text | None = None
+    end: Text | None = None
     school: Text
     degree: Text | None
     year: Annotated[int, Field(strict=True, ge=1900, le=2200)] | None
 
 
-class Experience(Contract):
-    company: Text
+    @model_serializer(mode="wrap")
+    def preserve_legacy_shape(self, handler):
+        data = handler(self)
+        # Existing snapshots and manual submissions omit the optional keys.
+        if not any(getattr(self, key) for key in ("major", "level", "status", "start", "end")):
+            return {k: v for k, v in data.items() if k in ("school", "degree", "year")}
+        return data
+
+
+class Activity(Contract):
+    contributions: list[Text] = Field(default_factory=list, max_length=12)
+    technologies: list[Text] = Field(default_factory=list, max_length=40)
     role: Text | None
     start: Text | None
     end: Text | None
+
+
+class Experience(Activity):
+    company: Text
+    kind: Literal["employment", "internship"] | None = None
+
+    @model_serializer(mode="wrap")
+    def legacy_shape(self, handler):
+        data = handler(self)
+        if not (self.contributions or self.technologies or self.kind):
+            return {k: data[k] for k in ("company", "role", "start", "end")}
+        return data
+
+
+class Project(Activity):
+    name: Text
 
 
 class Evidence(Contract):
@@ -40,6 +71,14 @@ class Profile(Contract):
     skills: list[Text]
     links: list[HttpUrl]
     evidence: list[Evidence]
+    projects: list[Project] = Field(default_factory=list, max_length=60)
+
+    @model_serializer(mode="wrap")
+    def legacy_shape(self, handler):
+        data = handler(self)
+        if not self.projects:
+            data.pop("projects", None)
+        return data
 
 
 class Finding(Contract):

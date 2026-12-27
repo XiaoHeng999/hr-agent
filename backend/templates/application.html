@@ -8,8 +8,40 @@
 <section><h2>候选人资料 {{source('name')}}</h2>
 {% if not profile.get('sources') %}<p class="warning">该简历来自早期版本，尚无逐字段来源。审批前请核对原文。</p>{% endif %}
 <p>{{profile.email}} {{source('email')}}　·　{{profile.phone or '未提供电话'}} {{source('phone')}}</p>
-{% for x in profile.education %}<p>{{x.school}}　{{x.degree or ''}}　{{x.year or ''}} {{source('education.'~loop.index0)}}</p>{% endfor %}
-{% for x in profile.experience %}<p>{{x.company}}　{{x.role or ''}}　{{x.start or ''}} – {{x.end or '未注明'}} {{source('experience.'~loop.index0)}}</p>{% endfor %}
+{% for x in profile.education %}
+{% set key='education.'~loop.index0 %}
+{% set line=profile.get('sources',{}).get(key~'.line') %}
+<article><b>{{x.school}}</b>
+{% if line %}<a class="source" href="#edu-{{profile.sources[key]}}-{{line}}">第 {{profile.sources[key]}} 页 · 第 {{line}} 行 ↘</a>
+{% else %}{{source(key)}}{% endif %}
+{% if x.status %}<span class="tag">{{x.status}}</span>{% endif %}
+<div>{% if x.major and x.level %}{{x.major}} · {{x.level}}{% else %}{{x.degree or x.major or x.level or ''}}{% endif %}</div>
+{% if x.start or x.end or x.year %}<small>
+{% if x.start %}入学 {{x.start}}　{% endif %}
+{% if x.end or x.year %}{{'预计毕业' if x.status in ['在读','在校','enrolled','current'] else ('毕业' if x.status in ['已毕业','graduated'] else '毕业或计划毕业')}} {{x.end or x.year}}{% endif %}
+</small>{% endif %}</article>
+{% endfor %}
+{% macro activity_ref(key) %}
+{% set refs=profile.get('sources',{}) %}{% set n=refs.get(key~'.line') %}
+{% if n %}<a class="source" href="#edu-{{refs[key]}}-{{n}}">第 {{refs[key]}} 页 · 第 {{n}} 行 ↘</a>
+{% else %}{{source(key)}}{% endif %}
+{% endmacro %}
+{% for group,title in [('experience','工作与实习'),('projects','项目经历')] %}
+{% if profile.get(group) %}<h3>{{title}}</h3>{% endif %}
+{% for x in profile.get(group,[]) %}
+{% set key=group~'.'~loop.index0 %}
+<article>
+<b>{{x.company if group=='experience' else x.name}}</b>
+{% if x.kind %}<span class="tag">{{'实习' if x.kind=='internship' else '工作'}}</span>{% endif %}
+{{activity_ref(key)}}
+{% if x.role %}<div>{{x.role}}</div>{% endif %}
+{% if x.start or x.end %}<small>{{x.start or '未注明'}} – {{x.end or '未注明'}}</small>{% endif %}
+{% for quote in x.contributions %}<p>{{quote}} {{activity_ref(key~'.contributions.'~loop.index0)}}</p>{% endfor %}
+{% for tech in x.technologies %}<span class="tag">{{tech}} {{activity_ref(key~'.technologies.'~loop.index0)}}</span> {% endfor %}
+</article>
+{% endfor %}
+{% endfor %}
+{% if profile.skills %}<h3>技能</h3>{% endif %}
 {% for s in profile.skills %}<span class="tag">{{s}} {{source('skills.'~loop.index0)}}</span> {% endfor %}
 {% for link in profile.links %}<small>{{link}} {{source('links.'~loop.index0)}}</small>{% endfor %}
 {% if others %}<article>其他申请{% for id,title,stage in others %}<a class="line role" href="/applications/{{id}}">{{title}} #{{id}} · {{stages[stage]}} →</a>{% endfor %}</article>{% endif %}</section>
@@ -18,7 +50,7 @@
 <div class="line"><b>{{item.text}}</b><span class="tag {{item.status}}">{{evidence[item.status]}}</span></div>
 {% if item.quote %}<blockquote>{{item.quote}}　<a href="#page-{{item.page}}">第 {{item.page}} 页 ↘</a></blockquote>{% endif %}
 <p>追问　{{item.question}}</p></article>{% endfor %}{% else %}<p>分析尚未完成，请查看收件状态。</p>{% endif %}</section>
-<section id="original"><h2>简历原文</h2>{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small><pre>{{page}}</pre></article>{% endfor %}</section>
+<section id="original"><h2>简历原文</h2>{% for page in profile.pages %}<article id="page-{{loop.index}}"><small>第 {{loop.index}} 页</small>{% set p=loop.index %}<pre>{% for text in page.splitlines() %}<span id="edu-{{p}}-{{loop.index}}">{{text}}</span>{% if not loop.last %}{{'\n'}}{% endif %}{% endfor %}</pre></article>{% endfor %}</section>
 {% include 'timeline.html' %}
 </div><div><section id="reply" class="editor">
 {% if draft %}

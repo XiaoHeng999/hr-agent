@@ -61,3 +61,5 @@ summary{cursor:pointer;color:#007661;margin-top:14px}
 .entry{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px dashed #d6dfe2}
 .entry input{margin:4px auto}
 @media(min-width:841px){.review>section:first-child{position:sticky;top:16px;align-self:start;max-height:92vh;overflow:auto}}
+
+#original pre span:target{background:#ffedab;color:#392b01;scroll-margin-top:6rem}

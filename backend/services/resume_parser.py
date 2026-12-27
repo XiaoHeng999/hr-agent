@@ -15,7 +15,7 @@ def parse(model, pages, digest, sender, *, on_attempt=None):
             problem = "invalid_model_output"
             continue
         try:
-            sources(result, pages, sender)
+            sources(result, pages, sender, normalize_activities=True)
         except Review as exc:
             if str(exc) in {"identity_conflict", "ambiguous_email"}:
                 raise

@@ -143,7 +143,7 @@ def detail(request: Request, aid: int):
             # Validate legacy entries for display only, preserving their audit record.
             try:
                 parsed = Profile.model_validate(
-                    {k: profile[k] for k in Profile.model_fields}
+                    {k: profile[k] for k in Profile.model_fields if k in profile}
                 )
                 profile["sources"] = sources(
                     parsed, profile["pages"], person.normalized_email

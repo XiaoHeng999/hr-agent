@@ -5,10 +5,30 @@ import unicodedata
 from datetime import date
 from urllib.parse import urlsplit
 
+from pydantic import HttpUrl
+
 from backend.schemas import Review
 
 EMAIL = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+", re.ASCII)
 URL = re.compile(r"https?://[^\s<>\"'，。；、]+", re.IGNORECASE)
+BARE_REPO = re.compile(
+    r"(?<![\w@./-])(?:github\.com|gitlab\.com|gitee\.com)/[\w.-]+(?:/[\w.-]+)*/?(?=$|[\s,;，。；、])",
+    re.I,
+)
+BARE_SITE = re.compile(r"(?:[a-z0-9-]+\.)+(?:com|org|net|dev|io|app|live|ai|me|cn)/?", re.I)
+
+
+def visible_links(line):
+    # Only accept a bare host on its own line or a complete repository path.
+    line = clean(line)
+    for url in URL.findall(line):
+        yield url.rstrip(".,;!")
+    if BARE_SITE.fullmatch(line):
+        yield "https://" + line
+    for repo in BARE_REPO.findall(URL.sub(" ", line)):
+        yield "https://" + repo.rstrip(".,")
+
+
 PHONE = re.compile(r"(?<![\d+])\+?\d[\d ().-]{5,27}\d(?!\d)")
 PHONE_LABEL = re.compile(
     r"(?:电话|手机|联系电话|\b(?:mobile|tel|phone)\b)\s*[:：]?", re.IGNORECASE
@@ -119,7 +139,22 @@ def check_explicit_skills(lines, skills):
             raise Review("missing_section")
 
 
-def record_page(lines, fields, anchors):
+def education_span(item, span):
+    for value in (item.major, item.level, item.status, item.start, item.end):
+        if value and not has_term(span, value):
+            return False
+    start, end = date_value(item.start), date_value(item.end)
+    if start and end and start > end:
+        raise Review("invalid_dates")
+    if end and item.year and end.year != item.year:
+        raise Review("invalid_dates")
+    for first, last in RANGE.findall(span):
+        if (item.start and item.start != first) or (item.end and item.end != last):
+            raise Review("invalid_dates")
+    return True
+
+
+def record_page(lines, fields, anchors, education=None, locations=None):
     """Require all supplied fields in a short, contiguous source span on one page."""
     primary, *rest = fields
     for start, (number, line) in enumerate(lines):
@@ -137,9 +172,16 @@ def record_page(lines, fields, anchors):
                     or any(has_term(next_line, a) for a in anchors)
                 ):
                     break
-                span += " " + next_line
+                # A Chinese sentence may wrap directly after a comma.
+                continued = (len(fields) == 3 and span.endswith(",")
+                             and re.match(r"[一-鿿]", next_line))
+                span += ("" if continued else " ") + next_line
             if all(has_term(span, x) for x in rest if x is not None):
+                if education and not education_span(education, span):
+                    continue
                 validate_range(span, fields)
+                if locations is not None:
+                    locations.append(1 + sum(p == number for p, _ in lines[:start]))
                 return number
             if (
                 offset == 0
@@ -150,7 +192,29 @@ def record_page(lines, fields, anchors):
     raise Review("unverified_record")
 
 
-def sources(profile, pages, sender):
+def normalize_live_profile(profile, pages):
+    """Keep only verbatim optional quotes and resolve unique page hits."""
+    verified = []
+    for item in profile.evidence:
+        hits = [i for i, page in enumerate(pages, 1) if item.quote in page]
+        if item.page in hits:
+            verified.append(item)
+        elif len(hits) == 1:
+            verified.append(item.model_copy(update={"page": hits[0]}))
+    # If all quotes failed, preserve the normal retry and manual review path.
+    if verified:
+        profile.evidence = verified
+    for page in pages:
+        for line in page.splitlines():
+            for url in visible_links(line):
+                if url.startswith(("https://github.com/", "https://gitlab.com/", "https://gitee.com/")):
+                    link = HttpUrl(url)
+                    if link not in profile.links:
+                        profile.links.append(link)
+    return profile
+
+
+def sources(profile, pages, sender, *, normalize_activities=False):
     if not profile.email or profile.email.casefold() != sender.casefold():
         raise Review("identity_conflict")
     if not profile.name or not pages or not profile.name.isprintable():
@@ -166,9 +230,9 @@ def sources(profile, pages, sender):
     urls = {}
     ordinary = []
     for page, line in lines:
-        for url in URL.findall(line):
-            urls[url_key(url.rstrip(".,;!"))] = page
-        stripped = URL.sub(" ", line)
+        for url in visible_links(line):
+            urls[url_key(url)] = page
+        stripped = BARE_REPO.sub(" ", URL.sub(" ", line))
         for email in EMAIL.findall(stripped):
             emails[email.casefold()] = page
         stripped = EMAIL.sub(" ", stripped)
@@ -227,22 +291,30 @@ def sources(profile, pages, sender):
         if len(rows) > 60 or len({r.model_dump_json() for r in rows}) != len(rows):
             raise Review("unverified_record")
     for i, item in enumerate(profile.education):
+        locations = []
         result[f"education.{i}"] = record_page(
             ordinary,
             [item.school, item.degree, item.year],
             [x.school for x in profile.education],
+            education=item, locations=locations,
         )
+        result[f"education.{i}.line"] = locations[0]
     for i, item in enumerate(profile.experience):
         start, end = date_value(item.start), date_value(item.end)
         if (start and end and end < start) or (
             item.start and item.start.casefold() in PRESENT
         ):
             raise Review("invalid_dates")
+        locations = []
         result[f"experience.{i}"] = record_page(
             ordinary,
             [item.company, item.role, item.start, item.end],
-            [x.company for x in profile.experience],
+            [x.company for x in profile.experience], locations=locations,
         )
+        result[f"experience.{i}.line"] = locations[0]
+    from backend.services.activities import bind
+
+    bind(profile, pages, result, normalize=normalize_activities)
     skills = [clean(s).casefold() for s in profile.skills]
     if len(set(skills)) != len(skills) or len(skills) > 150:
         raise Review("unverified_skill")

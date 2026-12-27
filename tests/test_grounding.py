@@ -249,3 +249,25 @@ def test_missing_or_misaligned_details(bad):
         profile["education"][0]["year"] = 2019
     with pytest.raises(Review):
         resume_parser.parse(fake(profile), pages, "hash", ALEX)
+
+
+def test_bilingual_resume_visible_links_and_quote_recovery():
+    from backend.schemas import Profile
+    from backend.services.grounding import normalize_live_profile, sources
+
+    pages = ["李明 Ming Li\nming@example.com\n广州大学 机器人工程（本科）\n2023.09 – 2027.06\n"
+             "随手播｜平台开发\nhttps://anivo.live/\n2026.08 — 2026.12",
+             "GitHub：github.com/demo/Amp\n开发自动化服务"]
+    data = Profile.model_validate(dict(
+        name="李明 Ming Li", email="ming@example.com", phone=None,
+        education=[dict(school="广州大学", degree="机器人工程（本科）", year=2027)],
+        experience=[dict(company="随手播", role="平台开发", start="2026.08", end="2026.12")],
+        skills=[], links=[], evidence=[dict(page=1, quote="开发自动化服务"),
+                                       dict(page=2, quote="未出现的改写")]))
+    normalize_live_profile(data, pages)
+    refs = sources(data, pages, data.email)
+    assert refs["links.0"] == 2
+    assert [(e.page, e.quote) for e in data.evidence] == [(2, "开发自动化服务")]
+    data.links = ["https://github.com/demo"]
+    with pytest.raises(Review, match="unverified_link"):
+        sources(data, pages, data.email)
