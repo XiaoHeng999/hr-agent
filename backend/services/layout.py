@@ -10,6 +10,9 @@ class Line:
     bbox: tuple[float, ...]
     font_size: float
     relative_size: float
+    fonts: tuple[str, ...] = ()
+    bold: bool = False
+    block: int = 0
 
 
 @dataclass(frozen=True)
@@ -66,16 +69,51 @@ def from_pdf_page(page):
 
     raw = page.get_text("dict", flags=pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES)
     rows = []
-    for block in raw["blocks"]:
+    for block_id, block in enumerate(raw["blocks"], 1):
         for line in block.get("lines", []):
             spans = line["spans"]
             text = "".join(s["text"] for s in spans).strip()
             if text:
-                rows.append((text, tuple(line["bbox"]), max(s["size"] for s in spans)))
+                rows.append((text, tuple(line["bbox"]), max(s["size"] for s in spans),
+                             tuple(dict.fromkeys(s["font"] for s in spans)),
+                             any(s["flags"] & 16 for s in spans), block_id))
     size = median(row[2] for row in rows) if rows else 1
     size = size or 1
     number = page.number + 1
-    lines = [Line(f"p{number}_l{i}", text, box, font, font/size)
-             for i, (text, box, font) in enumerate(rows, 1)]
+    lines = [Line(f"p{number}_l{i}", text, box, font, font/size, fonts, bold, block)
+             for i, (text, box, font, fonts, bold, block) in enumerate(rows, 1)]
     return Page(number, raw["width"], raw["height"], lines,
                 reading_order(lines, raw["width"], size))
+
+
+class LayoutText(list):
+    """Behaves like the legacy list of page strings, with optional layout hints."""
+
+    def __init__(self, pages):
+        super().__init__(page.text() for page in pages)
+        self.hints = []
+        for page in pages:
+            lines = {line.id: line for line in page.lines}
+            hints = []
+            for key in page.reading_order:
+                line = lines[key]
+                x, y, right, _ = line.bbox
+                hints.append(dict(block=line.block, x=round(x/page.width, 3),
+                                  y=round(y/page.height, 3), right=round(right/page.width, 3),
+                                  size=round(line.relative_size, 2), bold=line.bold))
+            self.hints.append(hints)
+
+
+def indexed_pages(pages):
+    """IDs use displayed order and are scoped to the current document."""
+    hints = getattr(pages, "hints", None)
+    result = []
+    for p, text in enumerate(pages):
+        rows = []
+        for n, line in enumerate(text.splitlines()):
+            row = {"id": f"p{p+1}_l{n+1}", "text": line}
+            if hints and n < len(hints[p]):
+                row.update(hints[p][n])
+            rows.append(row)
+        result.append(rows)
+    return result

@@ -30,7 +30,8 @@ class Intake:
 
     def read_pages(self, data):
         if self.layout_enabled:
-            return [page.text() for page in documents.extract_layout(data)]
+            from backend.services.layout import LayoutText
+            return LayoutText(documents.extract_layout(data))
         return documents.extract(data)
 
     def sync(self, discover=True):

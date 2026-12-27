@@ -5,6 +5,7 @@ from time import monotonic
 from openai import APIStatusError, OpenAI
 
 from backend.schemas import Profile, Review
+from backend.services.layout import indexed_pages
 from backend.services.grounding import normalize_live_profile
 from backend.services.usage import record
 
@@ -30,7 +31,7 @@ class OpenAIModel:
         )
 
     def parse_resume(self, pages, digest):
-        profile = self.generate("parse", pages, Profile)
+        profile = self.generate("parse", indexed_pages(pages), Profile)
         return normalize_live_profile(profile, pages).model_dump_json()
 
     def generate(self, task, data, schema):

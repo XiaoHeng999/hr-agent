@@ -119,3 +119,15 @@ def test_extended_fields_must_belong_to_same_school():
         setattr(copy.education[0], key, wrong)
         with pytest.raises(Review):
             sources(copy, pages, person["email"])
+
+
+def test_layout_hints_follow_display_order():
+    from backend.services.layout import LayoutText, indexed_pages
+
+    _, p, layout = next(c for c in cases() if c[0] == "graduate-right")
+    text = LayoutText(extract_layout(render(p, layout)))
+    rows, = indexed_pages(text)
+    assert [row["text"] for row in rows] == text[0].splitlines()
+    assert rows[-1]["id"] == f"p1_l{len(rows)}"
+    assert rows[-1]["x"] > 0.5 and rows[0]["x"] < 0.5
+    assert all(row["size"] and row["block"] for row in rows)

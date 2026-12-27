@@ -9,6 +9,7 @@ from time import monotonic
 from backend.config import Settings
 from backend.integrations.openai_client import OpenAIModel, PROMPTS
 from backend.schemas import Review
+from backend.services.layout import LayoutText
 from backend.services import documents, resume_parser
 from evals.layouts import cases, render
 from evals.score import save
@@ -19,7 +20,7 @@ def evaluate(model, person, data, layout=False):
     attempts = []
     result = {"education": [], "status": "accepted"}
     try:
-        pages = ([page.text() for page in documents.extract_layout(data)]
+        pages = (LayoutText(documents.extract_layout(data))
                  if layout else documents.extract(data))
         profile = resume_parser.parse(
             model, pages, sha256(data).hexdigest(), person["email"],
