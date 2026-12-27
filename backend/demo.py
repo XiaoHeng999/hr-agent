@@ -20,7 +20,7 @@ def add_sample(folder, number):
     copyfile(src, folder / name)
 
 
-def seed(folder):
+def seed(folder, *, extended=False):
     inbox = folder / "inbox"
     inbox.mkdir()
     config = Settings(
@@ -47,15 +47,18 @@ def seed(folder):
     finally:
         engine.dispose()
     add_sample(inbox, 5)
+    if extended:
+        add_sample(inbox, 8)
     return config
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8010)
+    parser.add_argument("--extended", action="store_true", help="Include the grounded multi-section sample")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="vaux-demo-") as folder:
-        uvicorn.run(create_app(seed(Path(folder))), host="127.0.0.1", port=args.port)
+        uvicorn.run(create_app(seed(Path(folder), extended=args.extended)), host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

@@ -69,3 +69,17 @@ def test_unknown_material_stays_available():
     refs = sources(profile, pages, profile.email)
     indexes = uncovered_lines(pages, refs, profile)
     assert [1, 7] in indexes and [1, 4] not in indexes
+
+
+def test_extended_demo(tmp_path):
+    from fastapi.testclient import TestClient
+    from backend.demo import seed
+    from backend.main import create_app
+
+    with TestClient(create_app(seed(tmp_path, extended=True))) as c:
+        assert c.post("/sync").json()["done"] == 2
+        content = c.get("/applications/4").text
+        assert "98.7%" in content and "单卡" in content
+        assert "数据核验平台" in content and "极光实验室" in content
+        assert 'href="#edu-1-23"' in content
+        assert c.post("/sync").json()["registered"] == 0

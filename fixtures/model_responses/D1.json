@@ -1,0 +1,113 @@
+{
+  "sections": [
+    {
+      "category": "research",
+      "title": "极光实验室",
+      "source_id": "p1_l14",
+      "attributes": [
+        {
+          "label": "课题",
+          "value": "低延迟检索",
+          "unit": null,
+          "condition": null,
+          "source_id": "p1_l15"
+        }
+      ]
+    },
+    {
+      "category": "publication",
+      "title": "Efficient Retrieval Systems",
+      "source_id": "p1_l17",
+      "attributes": []
+    },
+    {
+      "category": "award",
+      "title": "创新挑战赛金奖",
+      "source_id": "p1_l19",
+      "attributes": []
+    },
+    {
+      "category": "certificate",
+      "title": "数据工程证书",
+      "source_id": "p1_l21",
+      "attributes": []
+    },
+    {
+      "category": "custom",
+      "title": "原型测评",
+      "source_id": "p1_l22",
+      "attributes": [
+        {
+          "label": "通过率",
+          "value": "98.7%",
+          "unit": null,
+          "condition": "单卡",
+          "source_id": "p1_l23"
+        },
+        {
+          "label": "时延",
+          "value": "26",
+          "unit": "ms",
+          "condition": null,
+          "source_id": "p1_l24"
+        }
+      ]
+    }
+  ],
+  "name": "周宁",
+  "email": "ning@example.com",
+  "phone": null,
+  "education": [
+    {
+      "major": "统计学",
+      "level": "硕士",
+      "status": "已毕业",
+      "start": "2022.09",
+      "end": "2025.06",
+      "school": "云岭大学",
+      "degree": "统计学（硕士）",
+      "year": 2025
+    }
+  ],
+  "experience": [
+    {
+      "contributions": [
+        "使用 Python 开发自动化服务，生成客户周报。"
+      ],
+      "technologies": [
+        "Python"
+      ],
+      "role": "数据分析实习生",
+      "start": "2024.03",
+      "end": "2024.08",
+      "company": "星海科技",
+      "kind": "internship"
+    }
+  ],
+  "skills": [
+    "Python",
+    "SQL"
+  ],
+  "links": [],
+  "evidence": [
+    {
+      "page": 1,
+      "quote": "使用 Python 开发自动化服务，生成客户周报。"
+    }
+  ],
+  "projects": [
+    {
+      "contributions": [
+        "使用 SQL 核对数据，设计失败重试机制。"
+      ],
+      "technologies": [
+        "SQL"
+      ],
+      "role": null,
+      "start": null,
+      "end": null,
+      "name": "数据核验平台",
+      "employer": null
+    }
+  ]
+}
