@@ -1,6 +1,9 @@
 """Exercise both scheduled jobs against the same isolated recruiting pipeline."""
 from datetime import UTC, datetime
 from threading import Event
+from pathlib import Path
+
+from dotenv import dotenv_values
 
 from apscheduler.events import EVENT_JOB_EXECUTED
 from fastapi.testclient import TestClient
@@ -13,7 +16,7 @@ from backend.models import Application, DailyReport, EmailDraft, ModelCall, Resu
 from backend.workflows.approval import fingerprint
 
 
-def test_delivery(tmp_path, monkeypatch):
+def test_delivery(tmp_path, monkeypatch, delivery_provider):
     import backend.main as main
 
     setup = main.setup
@@ -32,11 +35,21 @@ def test_delivery(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "setup", capture)
     add_sample(tmp_path, 1)
     add_sample(tmp_path, 2)
-    cfg = Settings(_env_file=None, fixture_dir=tmp_path, poll_seconds=3600,
-                   database_url=f"sqlite:///{tmp_path}/test.db")
+    live = delivery_provider == "deepseek"
+    key = ""
+    if live:
+        env = Path(__file__).resolve().parents[1] / ".env"
+        key = dotenv_values(env).get("DEEPSEEK_API_KEY") or ""
+        if not key:
+            raise RuntimeError("Set DEEPSEEK_API_KEY in the project .env")
+    cfg = Settings(
+        _env_file=None, fixture_dir=tmp_path, poll_seconds=3600,
+        database_url=f"sqlite:///{tmp_path}/test.db",
+        ai_provider=delivery_provider, deepseek_api_key=key,
+    )
     with TestClient(create_app(cfg)) as client:
         scheduler.modify_job("poll", next_run_time=datetime.now(UTC))
-        assert events["poll"].wait(10)
+        assert events["poll"].wait(120 if live else 10)
         with Session(client.app.state.engine) as db:
             profile = db.query(Resume).one().parsed_json
             assert all(profile[k] for k in ("name", "email", "education", "experience", "skills", "links"))
@@ -55,7 +68,11 @@ def test_delivery(tmp_path, monkeypatch):
             assert metrics["new_candidates"] == metrics["new_applications"] == 1
             assert metrics["duplicates"] == 1
             assert metrics["pending"] == metrics["sent"] == 0
-            assert db.query(ModelCall).count() == 0
+            calls = db.query(ModelCall).all()
+            if live:
+                assert {r.service for r in calls if r.success} >= {"parse", "match", "reply"}
+            else:
+                assert not calls
 
 
 def test_poll_error_visible_until_discovery_recovers(monkeypatch):
