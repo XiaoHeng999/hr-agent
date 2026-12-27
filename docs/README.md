@@ -16,7 +16,7 @@
 | 核对简历字段、人工建档与边界样本 | [06 · 简历质量](06-resume-quality.md) |
 | 规划通用简历解析、布局识别与多版式评测 | [07 · 通用简历解析开发清单](07-resume-parsing-plan.md) |
 
-[开发清单](03-implementation-plan.md)中 A03、B07 保留未勾选，真实 Gmail 和 OpenAI 尚未验证。
+[开发清单](03-implementation-plan.md)中 A03、B07 保留未勾选，Gmail 自发自收的只读查询和 DeepSeek 已实测，正式标签轮询、真实发件和 OpenAI 调用仍待验证。
 
 ## 产品目标
 

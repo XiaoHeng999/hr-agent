@@ -16,7 +16,7 @@ python -m backend.verify status
 
 ## 2. 独立验证模型
 
-在本机 .env 填入 `OPENAI_API_KEY`，运行 `python -m backend.verify model`。即使应用仍处于离线模式，这个显式命令也会向配置的模型提交仓库 A1 虚构简历的文本，可能产生 API 费用。它复用简历解析与证据校验逻辑，校验失败最多再生成一次。结果还会与 A1 的参考值逐字段对照，差异返回 `reference_mismatch` 和字段名。匹配成功返回 `structured_parse` 和耗时，不读取邮箱或写入候选人库。
+DeepSeek 用户在本机 .env 设置 `AI_PROVIDER=deepseek`、`DEEPSEEK_MODEL=deepseek-flash` 和 `DEEPSEEK_API_KEY`。OpenAI 用户填入 `OPENAI_API_KEY`，运行 `python -m backend.verify model`。即使应用仍处于离线模式，这个显式命令也会向配置的模型提交仓库 A1 虚构简历的文本，可能产生 API 费用。它复用简历解析与证据校验逻辑，校验失败最多再生成一次。结果还会与 A1 的参考值逐字段对照，差异返回 `reference_mismatch` 和字段名。匹配成功返回 `structured_parse` 和耗时，不读取邮箱或写入候选人库。
 
 ## 3. 独立验证 Gmail 收件
 
@@ -31,6 +31,8 @@ python -m backend.verify sample
 
 4. 用同一测试账号给自己发一封邮件，主题为 `[AI-ENG] VAUX integration test`，仅附上 `var/checks/application.pdf`，给这封邮件加上专用标签。该 PDF 含本人测试地址，保留在本地。发出后不要重新生成文件，否则文件字节可能变化。
 5. 运行 `python -m backend.verify gmail`。命令核对登录账号、发件人、主题、附件原始字节和简历联系邮箱，成功时仅输出校验结果和脱敏消息标识。该命令不会把材料提交给模型。
+
+只验证本人向自己发送的样本时，可省略标签并执行 `python -m backend.verify gmail --self-test`。仅检查最多十条符合条件的邮件。普通收件仍需要专用标签。
 
 ## 4. 测试审批和回执
 
