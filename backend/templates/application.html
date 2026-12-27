@@ -54,6 +54,7 @@
 {% if profile.skills %}<h3>技能</h3>{% endif %}
 {% for s in profile.skills %}<span class="tag">{{s}} {{source('skills.'~loop.index0)}}</span> {% endfor %}
 {% for link in profile.links %}<small>{{link}} {{source('links.'~loop.index0)}}</small>{% endfor %}
+{% if profile.review_fields %}<p class="warning">待核实 · {{ profile.review_fields|join('、') }}。部分信息未通过原文校验，请查看<a href="#original">简历原文</a>。</p>{% endif %}
 {% if others %}<article>其他申请{% for id,title,stage in others %}<a class="line role" href="/applications/{{id}}">{{title}} #{{id}} · {{stages[stage]}} →</a>{% endfor %}</article>{% endif %}</section>
 <section><h2>岗位证据 <small>要求版本 v{{app.job_version}}</small></h2>
 {% if app.analysis_json %}{% for item in app.analysis_json['items'] %}<article>

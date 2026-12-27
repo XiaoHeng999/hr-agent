@@ -45,3 +45,42 @@ def validate_sections(profile, pages, refs, *, normalize=False):
         accepted.append(section)
     if normalize:
         profile.sections = accepted
+
+
+def retry_facts(model, profile, pages, original):
+    """One bounded call for incomplete supplemental items, never for identity."""
+    import logging
+    from backend.schemas import Supplements
+
+    def key(s):
+        return (s.source_id, s.title, s.category)
+
+    previous = {key(s): s for s in original}
+    missing = [s for s in profile.sections
+               if len(previous[key(s)].attributes) > len(s.attributes)]
+    if not missing or not getattr(type(model), "generate", None):
+        return
+    rows = {r["id"]: r["text"] for page in indexed_pages(pages) for r in page}
+    requests = []
+    for section in missing[:5]:
+        page, line = map(int, re.findall(r"\d+", section.source_id))
+        ids = [f"p{page}_l{i}" for i in range(line, line + 12)]
+        requests.append(dict(category=section.category, title=section.title,
+                             source_id=section.source_id,
+                             rows={i: rows[i][:500] for i in ids if i in rows}))
+    try:
+        result = model.generate("repair", requests, Supplements)
+    except Exception:
+        # A failed optional repair must not replay the main extraction.
+        logging.getLogger(__name__).warning("supplement_repair_failed")
+        return
+    requested = {r["source_id"]: r["rows"] for r in requests}
+    for item in missing:
+        for candidate in result.sections:
+            if key(item) != key(candidate) or item.source_id not in requested:
+                continue
+            for fact in candidate.attributes:
+                if fact.source_id in requested[item.source_id] and fact not in item.attributes:
+                    if len(item.attributes) < len(previous[key(item)].attributes):
+                        item.attributes.append(fact)
+    validate_sections(profile, pages, {}, normalize=True)

@@ -83,6 +83,7 @@ class Supplements(Contract):
 
 
 class Profile(Supplements):
+    review_fields: list[Text] = Field(default_factory=list, max_length=100)
     name: Text | None
     email: EmailStr | None
     phone: Annotated[str, Field(pattern=r"^\+?[0-9() .-]{6,30}$")] | None
@@ -96,6 +97,8 @@ class Profile(Supplements):
     @model_serializer(mode="wrap")
     def legacy_shape(self, handler):
         data = handler(self)
+        if not self.review_fields:
+            data.pop("review_fields", None)
         if not self.sections:
             data.pop("sections", None)
         if not self.projects:
